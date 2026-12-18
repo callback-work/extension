@@ -1,32 +1,430 @@
-import { useState } from 'react';
-import reactLogo from '@/assets/react.svg';
-import './App.css';
+import { browser } from '#imports';
+import { useEffect, useMemo, useState } from 'react';
+import type { Dispatch, ReactNode, SetStateAction } from 'react';
+import { Alert, AlertContent, Button, Icon, Spinner } from '@vega-ui/react';
+import {
+  CheckIcon,
+  CircleQuestionMarkIcon,
+  InfoIcon,
+  RotateCwIcon,
+  TriangleAlertIcon,
+} from '@vega-ui/icons';
+import type { LucideIcon } from '@vega-ui/icons';
+import { sameUrl } from '@/lib/bridge';
+import type { SavedJob } from '@/lib/bridge';
+import { fill, list, m } from '@/lib/i18n';
+import { quickLook } from '@/lib/quick';
+import { delivered, enqueue, known, outbox } from '@/lib/store';
+import type { Known } from '@/lib/store';
+import { isCallbackOpen, openCallback } from '@/lib/tabs';
+import type { Captured, Extracted, Source } from '@/lib/types';
 
-function App() {
-  const [count, setCount] = useState(0);
+type Read = { kind: 'reading' } | { kind: 'unreachable' } | Extracted;
+type None = Extract<Extracted, { kind: 'none' }>;
+type Sent =
+  | { kind: 'sending'; qid: string }
+  | { kind: 'queued'; qid: string }
+  | { kind: 'delivered'; id: string; existed: boolean }
+  | { kind: 'refused'; reason: 'demo' | 'invalid' };
+
+/** EXT-01…02: the job on the open page, its quick score against the main resume, and sending it to Callback. */
+export function App() {
+  const [read, setRead] = useState<Read>({ kind: 'reading' });
+  const [picked, setPicked] = useState<Captured | null>(null);
+  const app = useKnown();
+  const [sent, setSent] = useOutcome();
+
+  useEffect(() => {
+    const load = async () => {
+      setRead(await readPage());
+    };
+    void load();
+  }, []);
+
+  const send = async (v: Captured) => {
+    const qid = await enqueue(v);
+    const open = await isCallbackOpen();
+    setSent({ kind: open ? 'sending' : 'queued', qid });
+  };
+  const vacancy = read.kind === 'vacancy' ? read.vacancy : picked;
+
+  let body: ReactNode = null;
+  if (read.kind === 'reading') {
+    body = (
+      <Line tone="neutral" busy>
+        {m.reading}
+      </Line>
+    );
+  } else if (read.kind === 'unreachable') {
+    body = <Notice title={m.unreachable} text={m.unreachableText} />;
+  } else if (vacancy) {
+    body = <Vacancy v={vacancy} app={app} sent={sent} onSend={async () => send(vacancy)} />;
+  } else if (read.kind === 'none') {
+    body = (
+      <NoVacancy
+        read={read}
+        onPick={(v) => {
+          setPicked(v);
+        }}
+      />
+    );
+  }
 
   return (
+    <div className="cb-ext-pop">
+      <div className="cb-ext-pop-head">
+        <span aria-hidden="true" className="cb-logo">
+          <Icon width={12} height={12}>
+            <RotateCwIcon />
+          </Icon>
+        </span>
+        <span data-text-style="label-lg" style={{ flex: 1 }}>
+          Callback
+        </span>
+        <Button
+          variant="neutral"
+          appearance="transparent"
+          size="sm"
+          square
+          aria-label={m.help}
+          title={m.help}
+          onClick={async () => openCallback('/help')}
+        >
+          <Glyph icon={CircleQuestionMarkIcon} />
+        </Button>
+      </div>
+      <div className="stack">{body}</div>
+    </div>
+  );
+}
+
+/** What Callback last told the extension: the main resume and the jobs it has. */
+function useKnown() {
+  const [app, setApp] = useState<Known | null>(null);
+  useEffect(() => {
+    const load = async () => {
+      setApp(await known.getValue());
+    };
+    void load();
+    return known.watch(setApp);
+  }, []);
+  return app;
+}
+
+/** What became of the job sent: taken by a Callback tab, refused, or waiting for one to open. */
+function useOutcome() {
+  const [sent, setSent] = useState<Sent | null>(null);
+  const qid = sent?.kind === 'sending' || sent?.kind === 'queued' ? sent.qid : null;
+  const sending = sent?.kind === 'sending';
+  useEffect(() => watchOutcome(qid, sending, setSent), [qid, sending]);
+  return [sent, setSent] as const;
+}
+
+/** Watches the queue for one job; gives back how to stop watching. */
+function watchOutcome(
+  qid: string | null,
+  sending: boolean,
+  setSent: Dispatch<SetStateAction<Sent | null>>,
+) {
+  const stops: Array<() => void> = [];
+  if (qid) {
+    const check = async () => {
+      const done = await delivered.getValue();
+      const d = done[qid];
+      if (d) {
+        setSent({ kind: 'delivered', id: d.id, existed: d.existed });
+        return;
+      }
+      const queue = await outbox.getValue();
+      const refused = queue.find((x) => x.qid === qid)?.refused;
+      if (refused) {
+        setSent({ kind: 'refused', reason: refused });
+      }
+    };
+    void check();
+    stops.push(
+      delivered.watch(() => {
+        void check();
+      }),
+      outbox.watch(() => {
+        void check();
+      }),
+    );
+  }
+  if (qid && sending) {
+    // An open Callback tab takes a job at once. Not taken in a few seconds: it waits for Callback to be opened.
+    const timer = setTimeout(() => {
+      setSent((s) => (s?.kind === 'sending' ? { kind: 'queued', qid } : s));
+    }, 6000);
+    stops.push(() => {
+      clearTimeout(timer);
+    });
+  }
+  return () => {
+    for (const stop of stops) {
+      stop();
+    }
+  };
+}
+
+function Notice({ title, text }: { title: string; text: string }) {
+  return (
     <>
-      <div>
-        <a href="https://wxt.dev" target="_blank" rel="noreferrer">
-          <img src="/wxt.svg" className="logo" alt="WXT logo" />
-        </a>
-        <a href="https://react.dev" target="_blank" rel="noreferrer">
-          <img src={reactLogo} className="logo react" alt="React logo" />
-        </a>
-      </div>
-      <h1>WXT + React</h1>
-      <div className="card">
-        <button type="button" onClick={() => setCount((count) => count + 1)}>
-          count is {count}
-        </button>
-        <p>
-          Edit <code>src/App.tsx</code> and save to test HMR
-        </p>
-      </div>
-      <p className="read-the-docs">Click on the WXT and React logos to learn more</p>
+      <div data-text-style="label-lg">{title}</div>
+      <p data-text-style="body-sm" className="muted">
+        {text}
+      </p>
     </>
   );
 }
 
-export default App;
+function hintFor(read: None): string {
+  if (read.selection) {
+    return m.selectionFound;
+  }
+  if (read.board === 'telegram') {
+    return m.telegramHint;
+  }
+  return read.board ? m.listHint : m.noVacancyText;
+}
+
+function NoVacancy({ read, onPick }: { read: None; onPick: (v: Captured) => void }) {
+  return (
+    <>
+      <Notice title={m.noVacancy} text={hintFor(read)} />
+      {read.selection && (
+        <div className="row">
+          <Button
+            variant="neutral"
+            appearance="ghost"
+            size="md"
+            className="cb-btn"
+            onClick={() => {
+              onPick(fromSelection(read));
+            }}
+          >
+            {m.parseSelection}
+          </Button>
+        </div>
+      )}
+    </>
+  );
+}
+
+function Vacancy({
+  v,
+  app,
+  sent,
+  onSend,
+}: {
+  v: Captured;
+  app: Known | null;
+  sent: Sent | null;
+  onSend: () => Promise<void>;
+}) {
+  const have = useMemo(
+    () => (v.bySelection ? undefined : app?.saved.find((s) => sameUrl(s.url) === sameUrl(v.url))),
+    [app, v],
+  );
+  const where = [
+    v.company,
+    v.city,
+    v.format && m.format[v.format],
+    v.bySelection ? m.bySelection : m.source[v.source],
+  ];
+  const meta = where.filter(Boolean).join(' · ');
+  return (
+    <>
+      <div className="stack-4">
+        <div data-text-style="label-lg">{v.title}</div>
+        {meta && (
+          <div data-text-style="body-sm" className="muted">
+            {meta}
+          </div>
+        )}
+      </div>
+      {!have && <Score v={v} app={app} />}
+      <Action have={have} sent={sent} onSend={onSend} />
+    </>
+  );
+}
+
+/** The quick look against the main resume Callback last told about. Without one there is nothing to score by. */
+function Score({ v, app }: { v: Captured; app: Known | null }) {
+  const quick = useMemo(() => (app?.resume ? quickLook(v.text, app.resume.text) : null), [app, v]);
+  if (!app) {
+    return (
+      <Line tone="neutral" action={{ label: m.openCallback, onClick: async () => openCallback() }}>
+        {m.notLinked}
+      </Line>
+    );
+  }
+  if (!quick) {
+    return (
+      <p data-text-style="body-sm" className="muted">
+        {app.resume ? m.noReqs : m.noResume}
+      </p>
+    );
+  }
+  return (
+    <>
+      <div className="row" style={{ alignItems: 'baseline' }}>
+        <span data-text-style="heading-sm">≈{quick.score}</span>
+        <span data-text-style="body-sm" className="muted">
+          {m.outOf} · {m.quick}
+        </span>
+      </div>
+      <ul data-text-style="body-sm" className="muted prose-list">
+        {quick.matched.length > 0 && (
+          <li>{fill(m.matched, { list: list(quick.matched.slice(0, 5)) })}</li>
+        )}
+        {quick.missing.length > 0 && (
+          <li>{fill(m.missing, { list: list(quick.missing.slice(0, 5)) })}</li>
+        )}
+      </ul>
+    </>
+  );
+}
+
+function Action({
+  have,
+  sent,
+  onSend,
+}: {
+  have?: SavedJob;
+  sent: Sent | null;
+  onSend: () => Promise<void>;
+}) {
+  if (have && !sent) {
+    return (
+      <Line
+        tone="success"
+        icon={CheckIcon}
+        action={{ label: m.open, onClick: async () => openCallback(`/vacancies/${have.id}`) }}
+      >
+        {fill(have.quick ? m.alreadyQuick : m.already, { score: have.score })}
+      </Line>
+    );
+  }
+  if (!sent) {
+    return (
+      <Button
+        variant="secondary"
+        size="md"
+        className="cb-btn"
+        style={{ width: '100%' }}
+        onClick={onSend}
+      >
+        {m.send}
+      </Button>
+    );
+  }
+  if (sent.kind === 'sending') {
+    return (
+      <Line tone="neutral" busy>
+        {m.sending}
+      </Line>
+    );
+  }
+  if (sent.kind === 'queued') {
+    return (
+      <Line
+        tone="info"
+        action={{ label: m.openCallback, onClick: async () => openCallback('/vacancies') }}
+      >
+        {m.queued}
+      </Line>
+    );
+  }
+  if (sent.kind === 'delivered') {
+    return (
+      <Line
+        tone="success"
+        icon={CheckIcon}
+        action={{
+          label: m.openAnalysis,
+          onClick: async () => openCallback(`/vacancies/${sent.id}`),
+        }}
+      >
+        {sent.existed ? m.existed : m.sent}
+      </Line>
+    );
+  }
+  return <Line tone="warning">{sent.reason === 'demo' ? m.demo : m.invalid}</Line>;
+}
+
+type Tone = 'neutral' | 'info' | 'success' | 'warning';
+interface LineProps {
+  tone: Tone;
+  icon?: LucideIcon;
+  busy?: boolean;
+  action?: { label: string; onClick: () => Promise<void> };
+  children: ReactNode;
+}
+
+/** The app's StatusLine: VegaUI Alert, the text in the main colour, one action at the end. */
+function Line({ tone, icon, busy, action, children }: LineProps) {
+  return (
+    <Alert
+      variant={tone === 'neutral' ? 'info' : tone}
+      textStyle="body-sm"
+      className="cb-line"
+      data-tone={tone}
+    >
+      <span className="cb-line-icon">
+        {busy ? (
+          <Spinner size={2} />
+        ) : (
+          <Glyph icon={icon ?? (tone === 'warning' ? TriangleAlertIcon : InfoIcon)} />
+        )}
+      </span>
+      <AlertContent className="cb-line-text" aria-live="polite">
+        {busy ? <span className="cb-live">{children}</span> : children}
+      </AlertContent>
+      {action && (
+        <Button
+          variant="neutral"
+          appearance="transparent"
+          size="sm"
+          className="cb-btn"
+          onClick={action.onClick}
+        >
+          {action.label}
+        </Button>
+      )}
+    </Alert>
+  );
+}
+
+function Glyph({ icon: G }: { icon: LucideIcon }) {
+  return (
+    <Icon size="sm">
+      <G />
+    </Icon>
+  );
+}
+
+function fromSelection(r: None): Captured {
+  const source: Source = r.board ?? 'site';
+  const base = { source, title: r.selectionTitle ?? '', text: r.selection ?? '' };
+  if (r.selectionUrl) {
+    return { ...base, url: r.selectionUrl, company: '' };
+  }
+  return { ...base, url: r.url, company: r.board ? '' : (r.siteName ?? ''), bySelection: true };
+}
+
+async function readPage(): Promise<Read> {
+  const [tab] = await browser.tabs.query({ active: true, currentWindow: true });
+  if (tab?.id === undefined || !/^https?:/.test(tab.url ?? 'https:')) {
+    return { kind: 'unreachable' };
+  }
+  try {
+    const [res] = await browser.scripting.executeScript({
+      target: { tabId: tab.id },
+      files: ['/extract.js'],
+    });
+    return (res?.result as Extracted | undefined) ?? { kind: 'none', url: tab.url ?? '' };
+  } catch {
+    return { kind: 'unreachable' };
+  }
+}

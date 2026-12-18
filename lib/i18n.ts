@@ -1,0 +1,102 @@
+import type { Source } from './types';
+
+const SOURCE_RU: Record<Source, string> = {
+  hh: 'hh.ru',
+  habr: 'Хабр Карьера',
+  superjob: 'SuperJob',
+  linkedin: 'LinkedIn',
+  indeed: 'Indeed',
+  telegram: 'Telegram',
+  site: 'Сайт компании',
+};
+
+const ru = {
+  help: 'Помощь',
+  reading: 'Читаем страницу',
+  unreachable: 'Здесь расширение не работает',
+  unreachableText: 'Браузер не даёт расширениям читать служебные страницы и магазин расширений.',
+  noVacancy: 'Здесь нет вакансии',
+  noVacancyText:
+    'Откройте страницу вакансии на hh, Хабр Карьере, SuperJob, LinkedIn, Indeed, пост канала в Telegram или вакансию на сайте компании. Или выделите текст вакансии на этой странице и откройте расширение снова.',
+  listHint: 'Это список. Откройте одну вакансию или выделите её текст.',
+  telegramHint:
+    'Откройте пост с вакансией или выделите его текст: в веб-версии Telegram расширение видит только выделенное.',
+  parseSelection: 'Разобрать выделенное',
+  selectionFound: 'На странице выделен текст. Если это вакансия, Callback разберёт его.',
+  outOf: 'из 100',
+  quick: 'по словам, без модели',
+  matched: 'Совпадают: {{list}}',
+  missing: 'Не нашли в резюме: {{list}}',
+  noReqs: 'Требования не нашли по заголовкам. Оценку даст модель в Callback.',
+  notLinked:
+    'Откройте Callback в этом браузере: расширение возьмёт оттуда основное резюме и покажет оценку.',
+  noResume: 'В Callback нет резюме, оценивать не по чему.',
+  send: 'Отправить в Callback',
+  open: 'Открыть',
+  openCallback: 'Открыть Callback',
+  openAnalysis: 'Открыть разбор',
+  already: 'Эта вакансия уже в Callback, оценка {{score}}.',
+  alreadyQuick: 'Эта вакансия уже в Callback, оценка ≈{{score}}.',
+  sending: 'Передаём в Callback',
+  sent: 'Вакансия в Callback. Модель разберёт её, когда откроете вакансию.',
+  existed: 'Эта вакансия уже была в Callback.',
+  queued: 'Вакансию сохранили. Откройте Callback, чтобы она туда попала.',
+  demo: 'Callback открыт в примере. Вакансия придёт, когда вернётесь к своим данным.',
+  invalid: 'Callback не принял вакансию: в тексте не нашлось вакансии.',
+  bySelection: 'Из выделенного текста',
+  source: SOURCE_RU,
+  format: { office: 'офис', hybrid: 'гибрид', remote: 'удалённо' },
+};
+
+const en: typeof ru = {
+  help: 'Help',
+  reading: 'Reading the page',
+  unreachable: 'The extension doesn’t work here',
+  unreachableText: 'The browser doesn’t let extensions read its own pages and the extension store.',
+  noVacancy: 'No job here',
+  noVacancyText:
+    'Open a job page on hh, Habr Career, SuperJob, LinkedIn, Indeed, a Telegram channel post or a job on a company site. Or select the job text on this page and open the extension again.',
+  listHint: 'This is a list. Open one job or select its text.',
+  telegramHint:
+    'Open the post with the job or select its text: in Telegram Web the extension sees only the selection.',
+  parseSelection: 'Analyse selection',
+  selectionFound: 'Text is selected on this page. If it’s a job, Callback will analyse it.',
+  outOf: 'of 100',
+  quick: 'by words, no model',
+  matched: 'Matches: {{list}}',
+  missing: 'Not found in your resume: {{list}}',
+  noReqs: 'No requirements found under headings. Callback’s model will score it.',
+  notLinked:
+    'Open Callback in this browser: the extension takes the main resume from there and shows a score.',
+  noResume: 'There’s no resume in Callback to score against.',
+  send: 'Send to Callback',
+  open: 'Open',
+  openCallback: 'Open Callback',
+  openAnalysis: 'Open analysis',
+  already: 'This job is already in Callback, score {{score}}.',
+  alreadyQuick: 'This job is already in Callback, score ≈{{score}}.',
+  sending: 'Sending to Callback',
+  sent: 'The job is in Callback. The model reads it when you open it.',
+  existed: 'This job was already in Callback.',
+  queued: 'The job is saved. Open Callback to get it there.',
+  demo: 'Callback is open in the example. The job arrives when you’re back to your own data.',
+  invalid: 'Callback didn’t take the job: no job was found in the text.',
+  bySelection: 'From the selected text',
+  source: {
+    hh: 'hh.ru',
+    habr: 'Habr Career',
+    superjob: 'SuperJob',
+    linkedin: 'LinkedIn',
+    indeed: 'Indeed',
+    telegram: 'Telegram',
+    site: 'Company site',
+  },
+  format: { office: 'office', hybrid: 'hybrid', remote: 'remote' },
+};
+
+export const lang = navigator.language.toLowerCase().startsWith('ru') ? 'ru' : 'en';
+export const m = lang === 'ru' ? ru : en;
+export const fill = (s: string, vars: Record<string, string | number>) =>
+  s.replaceAll(/\{\{(\w+)\}\}/g, (_, k: string) => String(vars[k] ?? ''));
+export const list = (items: string[]) =>
+  new Intl.ListFormat(lang, { type: 'conjunction' }).format(items);

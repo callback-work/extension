@@ -1,69 +1,126 @@
-:root {
-  font-family: Inter, system-ui, Avenir, Helvetica, Arial, sans-serif;
-  line-height: 1.5;
-  font-weight: 400;
-
-  color-scheme: light dark;
-  color: rgba(255, 255, 255, 0.87);
-  background-color: #242424;
-
-  font-synthesis: none;
-  text-rendering: optimizeLegibility;
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
-  -webkit-text-size-adjust: 100%;
-}
-
-a {
-  font-weight: 500;
-  color: #646cff;
-  text-decoration: inherit;
-}
-a:hover {
-  color: #535bf2;
-}
-
+/* The popup in Callback's look: the same tokens (assets/styles, copied from callback-web/src/shared/styles)
+   and the same classes as the extension mock-up in callback-web (shared/ui/ui.css, .cb-ext-pop and .cb-line). */
+html,
 body {
   margin: 0;
+  background: var(--card);
+  color: var(--label);
+  font-family: var(--font-family);
+}
+body {
+  width: 360px;
+}
+p,
+ul {
+  margin: 0;
+}
+
+.muted {
+  color: var(--label-2);
+}
+.row {
   display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 16px;
+}
+.stack-4 {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.prose-list {
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.cb-logo {
+  display: inline-grid;
   place-items: center;
-  min-width: 320px;
-  min-height: 100vh;
+  width: 24px;
+  height: 24px;
+  border-radius: 7px;
+  background: var(--btn);
+  color: var(--btn-text);
+  flex: none;
+}
+.cb-ext-pop {
+  background: var(--card);
+}
+.cb-ext-pop-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--sep);
 }
 
-h1 {
-  font-size: 3.2em;
-  line-height: 1.1;
+.cb-line {
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  padding: 6px 6px 6px 14px;
+  border: 0;
+  border-radius: 14px;
+  flex-wrap: wrap;
+}
+.cb-line-text {
+  color: var(--label);
+  flex: 1;
+  min-width: 160px;
+}
+.cb-line-icon {
+  display: inline-flex;
+  color: var(--alert-color);
+}
+.cb-line[data-tone='neutral'] {
+  --alert-background-color: var(--bg);
+  --alert-color: var(--label-2);
+}
+.cb-line[data-tone='info'] {
+  --alert-background-color: oklch(from var(--color-blue-500) l c h / 0.1);
+  --alert-color: var(--color-blue-accent-700);
+}
+.cb-line[data-tone='success'] {
+  --alert-background-color: oklch(from var(--color-green-500) l c h / 0.1);
+  --alert-color: var(--color-green-accent-800);
+}
+.cb-line[data-tone='warning'] {
+  --alert-background-color: var(--amber-bg);
+  --alert-color: var(--amber-text);
 }
 
-button {
-  border-radius: 8px;
-  border: 1px solid transparent;
-  padding: 0.6em 1.2em;
-  font-size: 1em;
-  font-weight: 500;
-  font-family: inherit;
-  background-color: #1a1a1a;
-  cursor: pointer;
-  transition: border-color 0.25s;
+.cb-live {
+  display: inline-block;
+  animation: cb-live-shine 2s linear infinite;
+  background: linear-gradient(
+      90deg,
+      color-mix(in oklch, currentColor 70%, transparent) 0 40%,
+      currentColor 50%,
+      color-mix(in oklch, currentColor 70%, transparent) 60% 100%
+    )
+    0 0 / 250% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
 }
-button:hover {
-  border-color: #646cff;
-}
-button:focus,
-button:focus-visible {
-  outline: 4px auto -webkit-focus-ring-color;
-}
-
-@media (prefers-color-scheme: light) {
-  :root {
-    color: #213547;
-    background-color: #ffffff;
+@keyframes cb-live-shine {
+  to {
+    background-position: -250% 0;
   }
-  a:hover {
-    color: #747bff;
-  }
-  button {
-    background-color: #f9f9f9;
+}
+@media (prefers-reduced-motion: reduce) {
+  .cb-live {
+    animation: none;
+    -webkit-text-fill-color: currentColor;
+    background: none;
   }
 }
