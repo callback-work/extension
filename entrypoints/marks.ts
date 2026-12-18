@@ -1,12 +1,12 @@
 import { mountMark } from '@/lib/badge';
-import type { Mark, MarkState } from '@/lib/badge';
+import type { Mark, MarkState, Sent } from '@/lib/badge';
 import { sameUrl } from '@/lib/bridge';
 import { boardOf } from '@/lib/extract';
 import { cardsOn, fetchJob, openInPane } from '@/lib/lists';
 import type { Card } from '@/lib/lists';
 import { requirementsIn, scoreReqs } from '@/lib/quick';
 import type { Req } from '@/lib/quick';
-import { enqueue, known, listReads, rememberRead } from '@/lib/store';
+import { enqueue, known, listReads, outbox, rememberRead } from '@/lib/store';
 import type { Known } from '@/lib/store';
 import type { Board, Captured } from '@/lib/types';
 
@@ -46,6 +46,8 @@ class Marks {
   private readonly reads: Record<string, { reqs: Req[] }>;
   private readonly placed = new Map<string, Placed>();
   private readonly jobs = new Map<string, Captured>();
+  private readonly sent = new Map<string, Sent>();
+  private readonly qids = new Map<string, string>();
   private queue: string[] = [];
   private busy = false;
   private paused = false;
@@ -85,6 +87,16 @@ class Marks {
       this.app = app;
       for (const url of this.placed.keys()) {
         this.render(url);
+      }
+    });
+    // Callback may refuse a job sent from here: the example is open, or the text is no job.
+    outbox.watch((queue) => {
+      for (const q of queue) {
+        const url = this.qids.get(q.qid);
+        if (url && q.refused && this.sent.get(url) !== q.refused) {
+          this.sent.set(url, q.refused);
+          this.render(url);
+        }
       }
     });
   }
@@ -150,10 +162,12 @@ class Marks {
       const quick = scoreReqs(read.reqs, app.resume.text);
       const onSave = async () => this.save(url);
       if (quick) {
-        return { kind: 'score', quick, onSave };
+        return { kind: 'score', quick, onSave, sent: this.sent.get(url) };
       }
       // A channel's posts are not all jobs: one without requirements gets no mark rather than «no requirements».
-      return card.read.kind === 'inline' ? null : { kind: 'noReqs', onSave };
+      return card.read.kind === 'inline'
+        ? null
+        : { kind: 'noReqs', onSave, sent: this.sent.get(url) };
     }
     if (card.read.kind !== 'fetch') {
       return null;
@@ -239,12 +253,12 @@ class Marks {
   }
 
   /** Into the same queue as the popup's: Callback takes it when it's open. A job read earlier is loaded once more. */
-  private async save(url: string): Promise<boolean> {
+  private async save(url: string) {
     const job = this.jobs.get(url) ?? (await fetchJob(this.board, url));
-    if (!job || job === 'blocked') {
-      return false;
+    if (job && job !== 'blocked') {
+      this.qids.set(await enqueue(job), url);
     }
-    await enqueue(job);
-    return true;
+    this.sent.set(url, job && job !== 'blocked' ? 'queued' : 'failed');
+    this.render(url);
   }
 }

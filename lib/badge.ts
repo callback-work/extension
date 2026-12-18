@@ -1,11 +1,20 @@
 import { fill, list, m } from './i18n';
 import type { Quick } from './quick';
 
+/** What became of a job sent from the list: waiting for Callback, refused by it, or not read at all. */
+export type Sent = 'queued' | 'failed' | 'demo' | 'invalid';
+const SENT_TEXT: Record<Sent, string> = {
+  queued: m.markSavedNow,
+  failed: m.markSaveFailed,
+  demo: m.demo,
+  invalid: m.invalid,
+};
+
 /** What a card's mark says. Nothing is shown for a job not read yet on LinkedIn and Indeed: it waits to be opened. */
 export type MarkState =
   | { kind: 'wait' }
-  | { kind: 'score'; quick: Quick; onSave: () => Promise<boolean>; saved?: boolean }
-  | { kind: 'noReqs'; onSave: () => Promise<boolean>; saved?: boolean }
+  | { kind: 'score'; quick: Quick; onSave: () => Promise<void>; sent?: Sent }
+  | { kind: 'noReqs'; onSave: () => Promise<void>; sent?: Sent }
   | { kind: 'saved'; score: number; quick?: boolean; href: string }
   | { kind: 'paused'; site: string };
 
@@ -139,7 +148,7 @@ export function mountMark(card: Element, after?: Element): Mark {
   let state: MarkState = { kind: 'wait' };
   const fillPop = () => {
     const l = layerOf();
-    l.pop.replaceChildren(...details(state, set));
+    l.pop.replaceChildren(...details(state));
     place(l.pop, pill);
   };
   pill.addEventListener('click', () => {
@@ -195,7 +204,7 @@ function pillText(s: MarkState): Array<Node | string> {
   return [muted(m.markPaused)];
 }
 
-function details(s: MarkState, rerender: (next: MarkState) => void): Array<Node | string> {
+function details(s: MarkState): Array<Node | string> {
   if (s.kind === 'wait') {
     return [];
   }
@@ -230,21 +239,16 @@ function details(s: MarkState, rerender: (next: MarkState) => void): Array<Node 
   } else {
     out.push(el('p', { className: 'small', textContent: m.noReqs }));
   }
-  if (s.saved === undefined) {
+  if (s.sent) {
+    out.push(el('p', { className: 'small', textContent: SENT_TEXT[s.sent] }));
+  } else {
+    // What became of it comes back as a new state of the mark.
     const save = el('button', { type: 'button', className: 'btn', textContent: m.send });
     save.addEventListener('click', () => {
       save.disabled = true;
-      const go = async () => {
-        const saved = await s.onSave();
-        rerender({ ...s, saved });
-      };
-      void go();
+      void s.onSave();
     });
     out.push(save);
-  } else {
-    out.push(
-      el('p', { className: 'small', textContent: s.saved ? m.markSavedNow : m.markSaveFailed }),
-    );
   }
   return out;
 }
