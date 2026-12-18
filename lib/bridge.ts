@@ -9,6 +9,9 @@ export const PROTOCOL = 1;
 export const FROM_APP = 'callback-app';
 export const FROM_EXT = 'callback-ext';
 
+/** What this version can do: Callback shows the screens of the rest as still to come. */
+export const FEATURES = ['vacancy'] as const;
+
 /** Where Callback runs. Locally only on its dev and preview ports: other apps on localhost aren't Callback. */
 export const CALLBACK_MATCHES = [
   'http://localhost/*',
@@ -33,12 +36,18 @@ export interface AppState {
 }
 
 export type FromApp =
-  | ({ from: typeof FROM_APP; type: 'state'; v: number } & AppState)
+  | ({ from: typeof FROM_APP; type: 'state'; v: number; ask?: boolean } & AppState)
   | { from: typeof FROM_APP; type: 'ack'; qid: string; id: string; score: number; existed: boolean }
   | { from: typeof FROM_APP; type: 'refuse'; qid: string; reason: 'demo' | 'invalid' };
 
 export type FromExt =
-  | { from: typeof FROM_EXT; type: 'hello'; v: number }
+  | {
+      from: typeof FROM_EXT;
+      type: 'hello';
+      v: number;
+      version: string;
+      features: readonly string[];
+    }
   | { from: typeof FROM_EXT; type: 'vacancy'; qid: string; vacancy: Captured };
 
 /** The same job, whatever the protocol, «www.» or trailing slash. */

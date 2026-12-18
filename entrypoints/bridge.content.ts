@@ -1,4 +1,5 @@
-import { CALLBACK_MATCHES, FROM_APP, FROM_EXT, PROTOCOL, isCallback } from '@/lib/bridge';
+import { browser } from '#imports';
+import { CALLBACK_MATCHES, FEATURES, FROM_APP, FROM_EXT, PROTOCOL, isCallback } from '@/lib/bridge';
 import type { FromApp, FromExt } from '@/lib/bridge';
 import { known, markDelivered, markRefused, outbox } from '@/lib/store';
 
@@ -18,6 +19,15 @@ export default defineContentScript({
     const post = (m: FromExt) => {
       window.postMessage(m, location.origin);
     };
+    const hello = () => {
+      post({
+        from: FROM_EXT,
+        type: 'hello',
+        v: PROTOCOL,
+        version: browser.runtime.getManifest().version,
+        features: FEATURES,
+      });
+    };
     /** Records what Callback said about a job, then lets the next one go. */
     const settle = async (qid: string, record: () => Promise<void>) => {
       await record();
@@ -30,6 +40,10 @@ export default defineContentScript({
       }
       const m = e.data;
       if (m.type === 'state') {
+        // Callback started after this script: it asks who is there.
+        if (m.ask) {
+          hello();
+        }
         space = m.space;
         // The example's resume and jobs are made up: the popup keeps scoring against the user's own.
         if (m.space === 'own') {
@@ -85,6 +99,6 @@ export default defineContentScript({
     });
     ctx.onInvalidated(unwatch);
     // Callback may have loaded before this script or after it: it answers a hello with its state either way.
-    post({ from: FROM_EXT, type: 'hello', v: PROTOCOL });
+    hello();
   },
 });
