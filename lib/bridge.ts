@@ -10,7 +10,7 @@ export const FROM_APP = 'callback-app';
 export const FROM_EXT = 'callback-ext';
 
 /** What this version can do: Callback shows the screens of the rest as still to come. */
-export const FEATURES = ['vacancy'] as const;
+export const FEATURES = ['vacancy', 'insert'] as const;
 
 /** Where Callback runs. Locally only on its dev and preview ports: other apps on localhost aren't Callback. */
 export const CALLBACK_MATCHES = [
@@ -28,6 +28,8 @@ export interface SavedJob {
   id: string;
   score: number;
   quick?: boolean;
+  /** The cover letter of the package Callback made for it, for the board's response form. */
+  letter?: string;
 }
 export interface AppState {
   space: 'own' | 'sample';

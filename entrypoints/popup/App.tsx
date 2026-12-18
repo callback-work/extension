@@ -22,6 +22,8 @@ import type { LucideIcon } from '@vega-ui/icons';
 import { sameUrl } from '@/lib/bridge';
 import type { SavedJob } from '@/lib/bridge';
 import { fill, list, m } from '@/lib/i18n';
+import { putLetter, responseJobUrl } from '@/lib/letter';
+import type { Put } from '@/lib/letter';
 import { marksOn, turnMarksOff, turnMarksOn } from '@/lib/marks';
 import { quickLook } from '@/lib/quick';
 import { delivered, enqueue, known, outbox } from '@/lib/store';
@@ -57,6 +59,11 @@ export function App() {
     setSent({ kind: open ? 'sending' : 'queued', qid });
   };
   const vacancy = read.kind === 'vacancy' ? read.vacancy : picked;
+  // hh's response form is a page of its own: the job is known by its address.
+  const respondTo = read.kind === 'none' ? responseJobUrl(read.url) : null;
+  const respondHave = respondTo
+    ? app?.saved.find((s) => sameUrl(s.url) === sameUrl(respondTo))
+    : undefined;
 
   let body: ReactNode = null;
   if (read.kind === 'reading') {
@@ -69,6 +76,13 @@ export function App() {
     body = <Notice title={m.unreachable} text={m.unreachableText} />;
   } else if (vacancy) {
     body = <Vacancy v={vacancy} app={app} sent={sent} onSend={async () => send(vacancy)} />;
+  } else if (respondHave) {
+    body = (
+      <>
+        <div data-text-style="label-lg">{m.respond}</div>
+        <Letter have={respondHave} />
+      </>
+    );
   } else if (read.kind === 'none') {
     body = (
       <NoVacancy
@@ -310,6 +324,96 @@ function Vacancy({
       </div>
       {!have && <Score v={v} app={app} />}
       <Action have={have} sent={sent} onSend={onSend} />
+      {have && !sent && <Letter have={have} />}
+    </>
+  );
+}
+
+type Letting = Put | 'copied' | 'failed' | null;
+
+/** F-03: the package's cover letter into the board's response form. Nothing is sent: the user sends it. */
+function Letter({ have }: { have: SavedJob }) {
+  const [state, setState] = useState<Letting>(null);
+  const { letter } = have;
+  if (!letter) {
+    return (
+      <Line
+        tone="neutral"
+        action={{ label: m.letterPrepare, onClick: async () => openCallback(`/adapt/${have.id}`) }}
+      >
+        {m.letterNone}
+      </Line>
+    );
+  }
+  const onPut = async (replace: boolean) => {
+    const [tab] = await browser.tabs.query({ active: true, currentWindow: true });
+    let next: Letting = 'failed';
+    try {
+      next = tab?.id === undefined ? 'none' : await putLetter(tab.id, letter, replace);
+    } catch {
+      next = 'none';
+    }
+    // No field on the page: the letter goes to the clipboard, the user pastes it where it belongs.
+    if (next === 'none') {
+      next = await navigator.clipboard.writeText(letter).then(
+        () => 'copied' as const,
+        () => 'failed' as const,
+      );
+    }
+    setState(next);
+  };
+  return (
+    <div className="stack">
+      <div className="stack-4">
+        <div data-text-style="label">{m.letter}</div>
+        <p data-text-style="body-sm" className="muted cb-letter">
+          {letter}
+        </p>
+      </div>
+      <LetterOutcome state={state} onPut={onPut} />
+    </div>
+  );
+}
+
+function LetterOutcome({
+  state,
+  onPut,
+}: {
+  state: Letting;
+  onPut: (replace: boolean) => Promise<void>;
+}) {
+  if (state === 'filled') {
+    return (
+      <Line tone="success" icon={CheckIcon}>
+        {m.letterFilled}
+      </Line>
+    );
+  }
+  if (state === 'copied') {
+    return <Line tone="info">{m.letterCopied}</Line>;
+  }
+  if (state === 'notEmpty') {
+    return (
+      <Line tone="warning" action={{ label: m.letterReplace, onClick: async () => onPut(true) }}>
+        {m.letterNotEmpty}
+      </Line>
+    );
+  }
+  return (
+    <>
+      {state === 'failed' && <Line tone="warning">{m.letterFailed}</Line>}
+      <p data-text-style="body-sm" className="muted">
+        {m.letterHint}
+      </p>
+      <Button
+        variant="secondary"
+        size="md"
+        className="cb-btn"
+        style={{ width: '100%' }}
+        onClick={async () => onPut(false)}
+      >
+        {m.letterPut}
+      </Button>
     </>
   );
 }
