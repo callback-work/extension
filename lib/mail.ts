@@ -105,11 +105,14 @@ export async function letterTaken(qid: string) {
 
 export type CheckResult = { letters: number } | { error: string };
 
+/** Turned off in the popup: the background stops checking, a check asked for by hand still runs. */
+export const mailPaused = storage.defineItem<boolean>('local:mailPaused', { fallback: false });
+
 /** Reads what came after the cursor, a few pages at most a run. One run at a time: two would read a page twice. */
-export async function checkMail(): Promise<CheckResult> {
+export async function checkMail(byHand = false): Promise<CheckResult> {
   return navigator.locks.request('callback-mail-check', async (): Promise<CheckResult> => {
     const watch = await mailWatch.getValue();
-    if (!watch) {
+    if (!watch || (!byHand && (await mailPaused.getValue()))) {
       return { letters: 0 };
     }
     let { cursor } = watch;

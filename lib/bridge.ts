@@ -76,6 +76,8 @@ export interface AppState {
   resume: { title: string; text: string } | null;
   saved: SavedJob[];
   reminders?: Reminder[];
+  /** How many things wait for the user in Callback: the toolbar menu shows it. */
+  tasks?: number;
 }
 
 export type FromApp =

@@ -5,6 +5,7 @@ import {
   Alert,
   AlertContent,
   Button,
+  ButtonBase,
   Icon,
   Spinner,
   Switch,
@@ -12,17 +13,22 @@ import {
   SwitchInput,
 } from '@vega-ui/react';
 import {
+  ArrowRightIcon,
   CheckIcon,
   CircleQuestionMarkIcon,
+  DownloadIcon,
   InfoIcon,
   RotateCwIcon,
+  SmartphoneIcon,
   TriangleAlertIcon,
 } from '@vega-ui/icons';
 import type { LucideIcon } from '@vega-ui/icons';
-import { canMove, sameUrl } from '@/lib/bridge';
+import { canMove, isCallback, sameUrl } from '@/lib/bridge';
 import type { SavedJob } from '@/lib/bridge';
-import { fill, list, m } from '@/lib/i18n';
+import { fill, lang, list, m } from '@/lib/i18n';
 import { putLetter, responseJobUrl } from '@/lib/letter';
+import { mailPaused, mailWatch } from '@/lib/mail';
+import type { CheckResult, MailMessage, MailWatch } from '@/lib/mail';
 import type { Put } from '@/lib/letter';
 import { marksOn, turnMarksOff, turnMarksOn } from '@/lib/marks';
 import { quickLook } from '@/lib/quick';
@@ -61,7 +67,7 @@ export function App() {
     void load();
   }, []);
 
-  const send = async (v: Captured) => {
+  const onSend = async (v: Captured) => {
     const qid = await enqueue(v);
     const open = await isCallbackOpen();
     setSent({ kind: open ? 'sending' : 'queued', qid });
@@ -73,38 +79,11 @@ export function App() {
     ? app?.saved.find((s) => sameUrl(s.url) === sameUrl(respondTo))
     : undefined;
 
-  let body: ReactNode = null;
-  if (read.kind === 'reading') {
-    body = (
-      <Line tone="neutral" busy>
-        {m.reading}
-      </Line>
-    );
-  } else if (read.kind === 'unreachable') {
-    body = <Notice title={m.unreachable} text={m.unreachableText} />;
-  } else if (vacancy) {
-    body = <Vacancy v={vacancy} app={app} sent={sent} onSend={async () => send(vacancy)} />;
-  } else if (respondHave) {
-    body = (
-      <>
-        <div data-text-style="label-lg">{m.respond}</div>
-        <Letter have={respondHave} />
-      </>
-    );
-  } else if (read.kind === 'none' && read.board && read.resume !== undefined) {
-    body = <ResumeFound read={read} board={read.board} />;
-  } else if (read.kind === 'none' && read.responses) {
-    body = <Responses items={read.responses} app={app} />;
-  } else if (read.kind === 'none') {
-    body = (
-      <NoVacancy
-        read={read}
-        onPick={(v) => {
-          setPicked(v);
-        }}
-      />
-    );
+  if (read.kind === 'none' && isCallback(new URL(read.url))) {
+    return <CallbackMenu app={app} />;
   }
+  // A page with nothing to take: the place for what the extension does in the background.
+  const idle = read.kind === 'none' && !vacancy && !respondHave && !read.responses;
 
   return (
     <div className="cb-ext-pop">
@@ -129,10 +108,74 @@ export function App() {
           <Glyph icon={CircleQuestionMarkIcon} />
         </Button>
       </div>
-      <div className="stack">{body}</div>
-      <MarksSwitch />
+      <div className="stack">
+        <Body
+          read={read}
+          vacancy={vacancy}
+          respondHave={respondHave}
+          app={app}
+          sent={sent}
+          onSend={onSend}
+          onPick={(v) => {
+            setPicked(v);
+          }}
+        />
+      </div>
+      {idle && read.resume === undefined && <MailFooter />}
+      {idle && read.resume === undefined && read.board && <MarksSwitch />}
     </div>
   );
+}
+
+/** What the popup says about the open page. */
+function Body({
+  read,
+  vacancy,
+  respondHave,
+  app,
+  sent,
+  onSend,
+  onPick,
+}: {
+  read: Read;
+  vacancy: Captured | null;
+  respondHave?: SavedJob;
+  app: Known | null;
+  sent: Sent | null;
+  onSend: (v: Captured) => Promise<void>;
+  onPick: (v: Captured) => void;
+}) {
+  if (read.kind === 'reading') {
+    return (
+      <Line tone="neutral" busy>
+        {m.reading}
+      </Line>
+    );
+  }
+  if (read.kind === 'unreachable') {
+    return <Notice title={m.unreachable} text={m.unreachableText} />;
+  }
+  if (vacancy) {
+    return <Vacancy v={vacancy} app={app} sent={sent} onSend={async () => onSend(vacancy)} />;
+  }
+  if (respondHave) {
+    return (
+      <>
+        <div data-text-style="label-lg">{m.respond}</div>
+        <Letter have={respondHave} />
+      </>
+    );
+  }
+  if (read.kind !== 'none') {
+    return null;
+  }
+  if (read.board && read.resume !== undefined) {
+    return <ResumeFound read={read} board={read.board} />;
+  }
+  if (read.responses) {
+    return <Responses items={read.responses} app={app} />;
+  }
+  return <NoVacancy read={read} onPick={onPick} />;
 }
 
 /** What Callback last told the extension: the main resume and the jobs it has. */
@@ -204,22 +247,40 @@ function watchOutcome(
   };
 }
 
+const HH_RESUMES = 'https://hh.ru/applicant/resumes';
+
 /** R-02: the user's resume from a board into Callback's «add a resume». Opens Callback: the rest happens there. */
 function ResumeFound({ read, board }: { read: None; board: Board }) {
   const { resume } = read;
+  const site = m.site[board];
   if (!resume) {
-    return <Notice title={m.resumeTitle} text={m.resumeEmpty} />;
+    return (
+      <>
+        <Notice title={m.resumeHidden} text={fill(m.resumeHiddenText, { site })} />
+        {board === 'hh' && (
+          <div className="row">
+            <Button
+              variant="neutral"
+              appearance="ghost"
+              size="md"
+              className="cb-btn"
+              onClick={async () => {
+                await browser.tabs.create({ url: HH_RESUMES });
+              }}
+            >
+              <Glyph icon={DownloadIcon} />
+              {m.resumeDownload}
+            </Button>
+          </div>
+        )}
+      </>
+    );
   }
   return (
     <>
-      <div className="stack-4">
-        <div data-text-style="label-lg">{resume.title}</div>
-        <div data-text-style="body-sm" className="muted">
-          {m.source[board]}
-        </div>
-      </div>
+      <div data-text-style="label-lg">{fill(m.resumeOf, { title: resume.title })}</div>
       <p data-text-style="body-sm" className="muted">
-        {m.resumeText} {m.resumeOwn}
+        {fill(m.resumeHand, { site })}
       </p>
       <Button
         variant="secondary"
@@ -236,7 +297,7 @@ function ResumeFound({ read, board }: { read: None; board: Board }) {
           await openCallback('/resumes');
         }}
       >
-        {m.resumeSend}
+        {m.send}
       </Button>
     </>
   );
@@ -408,7 +469,6 @@ function SyncOutcome({
 
 /** EXT-05: marks in job lists. Off until the user turns them on: then Chrome asks for the boards. */
 function MarksSwitch() {
-  const id = useId();
   const [on, setOn] = useState<boolean | null>(null);
   const [denied, setDenied] = useState(false);
   const [tabId, setTabId] = useState<number>();
@@ -420,7 +480,7 @@ function MarksSwitch() {
     };
     void load();
   }, []);
-  const change = async (next: boolean) => {
+  const onToggle = async (next: boolean) => {
     if (next) {
       // Straight from the click, nothing awaited before: Chrome asks for sites only on the user's gesture.
       const granted = await turnMarksOn(tabId);
@@ -436,26 +496,176 @@ function MarksSwitch() {
   }
   return (
     <div className="cb-ext-pop-foot">
-      <div className="cb-switch-row">
-        <span className="cb-switch-text">
-          <span id={`${id}-l`} data-text-style="label">
-            {m.marksTitle}
-          </span>
-          <span id={`${id}-d`} data-text-style="body-sm" className="muted">
-            {on ? m.marksText : `${m.marksText} ${m.marksAsk}`}
-          </span>
-        </span>
-        <Switch size="sm" className="cb-switch">
-          <SwitchInput
-            checked={on}
-            onChange={async (e: { target: { checked: boolean } }) => change(e.target.checked)}
-            aria-labelledby={`${id}-l`}
-            aria-describedby={`${id}-d`}
-          />
-          <SwitchIndicator className="cb-switch-thumb" />
-        </Switch>
-      </div>
+      <SwitchRow
+        label={m.marksTitle}
+        text={on ? m.marksText : `${m.marksText} ${m.marksAsk}`}
+        checked={on}
+        onChange={onToggle}
+      />
       {denied && <Line tone="warning">{m.marksDenied}</Line>}
+    </div>
+  );
+}
+
+/** The app's SwitchRow: the label and its note on the left, the switch on the right. */
+function SwitchRow({
+  label,
+  text,
+  checked,
+  onChange,
+}: {
+  label: string;
+  text: string;
+  checked: boolean;
+  onChange: (on: boolean) => Promise<void>;
+}) {
+  const id = useId();
+  return (
+    <div className="cb-switch-row">
+      <span className="cb-switch-text">
+        <span id={`${id}-l`} data-text-style="body">
+          {label}
+        </span>
+        <span id={`${id}-d`} data-text-style="body-sm" className="muted">
+          {text}
+        </span>
+      </span>
+      <Switch variant="secondary" size="sm" className="cb-switch">
+        <SwitchInput
+          checked={checked}
+          onChange={async (e: { target: { checked: boolean } }) => onChange(e.target.checked)}
+          aria-labelledby={`${id}-l`}
+          aria-describedby={`${id}-d`}
+        />
+        <SwitchIndicator className="cb-switch-thumb" />
+      </Switch>
+    </div>
+  );
+}
+
+const timeOf = (iso: string) =>
+  new Intl.DateTimeFormat(lang, { hour: '2-digit', minute: '2-digit' }).format(new Date(iso));
+
+/** EXT-06: the mail Callback follows. Background checks on or off, the last check, and a check by hand. */
+function MailFooter() {
+  const [watch, setWatch] = useState<MailWatch | null>(null);
+  const [paused, setPaused] = useState(false);
+  const [checking, setChecking] = useState(false);
+  const [result, setResult] = useState<CheckResult | null>(null);
+  useEffect(() => {
+    const load = async () => {
+      setWatch(await mailWatch.getValue());
+      setPaused(await mailPaused.getValue());
+    };
+    void load();
+    return mailWatch.watch(setWatch);
+  }, []);
+  if (!watch) {
+    return null;
+  }
+  if (watch.error === 'auth') {
+    return (
+      <div className="cb-ext-pop-foot">
+        <Line
+          tone="warning"
+          action={{ label: m.mailConfirm, onClick: async () => openCallback('/mail/connect') }}
+        >
+          {fill(m.mailExpired, { address: watch.address })}
+        </Line>
+      </div>
+    );
+  }
+  const onCheck = async () => {
+    setChecking(true);
+    const ask: MailMessage = { mailCheck: true };
+    const res: CheckResult = await browser.runtime.sendMessage(ask);
+    setResult(res);
+    setChecking(false);
+  };
+  const failed = result ? 'error' in result : Boolean(watch.error);
+  let outcome = '';
+  if (failed) {
+    outcome = m.mailFailed;
+  } else if (result && 'letters' in result) {
+    outcome = result.letters ? fill(m.mailSome, { count: result.letters }) : m.mailNone;
+  }
+  const last = watch.checkedAt ? fill(m.mailLast, { time: timeOf(watch.checkedAt) }) : m.mailNever;
+  return (
+    <div className="cb-ext-pop-foot">
+      <SwitchRow
+        label={m.mailBg}
+        text={m.mailBgText}
+        checked={!paused}
+        onChange={async (on) => {
+          await mailPaused.setValue(!on);
+          setPaused(!on);
+        }}
+      />
+      <div className="cb-sep" />
+      <div className="row cb-mail-row">
+        <span data-text-style="body-sm" className="muted" aria-live="polite">
+          {checking ? m.mailChecking : [last, outcome].filter(Boolean).join(' ')}
+        </span>
+        <Button
+          variant="neutral"
+          appearance="ghost"
+          size="sm"
+          className="cb-btn"
+          disabled={checking}
+          onClick={onCheck}
+        >
+          {m.mailCheck}
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+/** EXT-07: on Callback's own tab the toolbar button is a menu: open Callback, log a call, the last mail check. */
+function CallbackMenu({ app }: { app: Known | null }) {
+  const [checkedAt, setCheckedAt] = useState<string>();
+  useEffect(() => {
+    const load = async () => {
+      const watch = await mailWatch.getValue();
+      setCheckedAt(watch?.checkedAt);
+    };
+    void load();
+  }, []);
+  const tasks = app?.tasks ?? 0;
+  return (
+    <div className="cb-ext-menu">
+      <ButtonBase
+        type="button"
+        variant="neutral"
+        appearance="transparent"
+        className="cb-ext-menu-item"
+        onClick={async () => openCallback('/today')}
+      >
+        <Glyph icon={ArrowRightIcon} />
+        <span data-text-style="body" style={{ flex: 1 }}>
+          {m.menuOpen}
+        </span>
+        {tasks > 0 && (
+          <span data-text-style="caption" className="cb-badge">
+            {fill(m.menuTasks, { count: tasks })}
+          </span>
+        )}
+      </ButtonBase>
+      <ButtonBase
+        type="button"
+        variant="neutral"
+        appearance="transparent"
+        className="cb-ext-menu-item"
+        onClick={async () => openCallback('/tracker')}
+      >
+        <Glyph icon={SmartphoneIcon} />
+        <span data-text-style="body">{m.menuCall}</span>
+      </ButtonBase>
+      {checkedAt && (
+        <div data-text-style="body-sm" className="muted cb-ext-menu-foot">
+          {fill(m.menuLast, { time: timeOf(checkedAt) })}
+        </div>
+      )}
     </div>
   );
 }

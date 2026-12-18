@@ -58,6 +58,7 @@ export default defineContentScript({
           resume: m.resume,
           saved: m.saved,
           reminders: m.reminders,
+          tasks: m.tasks,
           origin: location.origin,
           at: new Date().toISOString(),
         });

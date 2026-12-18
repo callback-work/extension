@@ -48,15 +48,16 @@ export default defineBackground(() => {
       void checkMail();
     }
   });
-  // Only this extension's script on a Callback page: the mailbox is the user's, no other page asks for it.
+  // Only this extension's script on a Callback page, or its own popup: the mailbox is the user's.
+  const own = new URL(browser.runtime.getURL('/')).origin;
   browser.runtime.onMessage.addListener((message: MailMessage, sender, respond) => {
     const from = sender.url ? new URL(sender.url) : null;
-    if (sender.id !== browser.runtime.id || !from || !isCallback(from)) {
+    if (sender.id !== browser.runtime.id || !from || (!isCallback(from) && from.origin !== own)) {
       return false;
     }
     const answer = async () => {
       const res: MailReply | CheckResult =
-        'mail' in message ? await callHelper(message.mail) : await checkMail();
+        'mail' in message ? await callHelper(message.mail) : await checkMail(true);
       respond(res);
     };
     void answer();
