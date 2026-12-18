@@ -23,7 +23,7 @@ export async function openCallback(path = '/today') {
   const app = await known.getValue();
   const origin = app?.origin ?? DEFAULT_ORIGIN;
   const tabs = await callbackTabs();
-  const tab = tabs.find((t) => t.url.startsWith(origin)) ?? tabs.at(0);
+  const tab = tabs.find((t) => new URL(t.url).origin === origin) ?? tabs.at(0);
   const url = `${tab ? new URL(tab.url).origin : origin}/#${path}`;
   if (tab?.id === undefined) {
     await browser.tabs.create({ url });
