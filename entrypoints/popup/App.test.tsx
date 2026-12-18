@@ -668,9 +668,9 @@ describe('popup', () => {
       render(<App />);
 
       await expect(screen.findByText('дела: 3')).resolves.toBeDefined();
-      expect(
-        screen.getByText(`Последняя проверка почты в ${time('2026-12-18T09:05:00.000Z')}`),
-      ).toBeDefined();
+      await expect(
+        screen.findByText(`Последняя проверка почты в ${time('2026-12-18T09:05:00.000Z')}`),
+      ).resolves.toBeDefined();
 
       click(/Отметить звонок/);
 
