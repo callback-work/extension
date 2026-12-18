@@ -24,7 +24,7 @@ interface ListReader {
   read: 'fetch' | 'pane';
 }
 
-const READERS: Partial<Record<Board, ListReader>> = {
+export const READERS: Partial<Record<Board, ListReader>> = {
   hh: {
     link: /\/vacancy\/(\d+)/,
     canonical: (m, host) =>
@@ -63,7 +63,7 @@ function blockOf(a: Element, card: Element): Element | undefined {
 }
 
 /** The smallest block around a job link that holds no other job: the card, whatever the board calls it. */
-function cardOf(a: Element, idOf: (e: Element) => string | null, id: string): Element {
+export function cardOf(a: Element, idOf: (e: Element) => string | null, id: string): Element {
   let e = a;
   while (e.parentElement && e.parentElement !== document.body) {
     const ids = new Set([...e.parentElement.querySelectorAll('a[href]')].map(idOf).filter(Boolean));

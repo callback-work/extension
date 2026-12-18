@@ -1,4 +1,4 @@
-import type { Captured } from './types';
+import type { Captured, Response } from './types';
 
 /**
  * Callback has no server: the jobs live in the user's browser, in the Callback page's own storage. The extension
@@ -10,7 +10,7 @@ export const FROM_APP = 'callback-app';
 export const FROM_EXT = 'callback-ext';
 
 /** What this version can do: Callback shows the screens of the rest as still to come. */
-export const FEATURES = ['vacancy', 'insert'] as const;
+export const FEATURES = ['vacancy', 'insert', 'sync'] as const;
 
 /** Where Callback runs. Locally only on its dev and preview ports: other apps on localhost aren't Callback. */
 export const CALLBACK_MATCHES = [
@@ -30,6 +30,35 @@ export interface SavedJob {
   quick?: boolean;
   /** The cover letter of the package Callback made for it, for the board's response form. */
   letter?: string;
+  /** Where its application is in Callback's tracker, if the user applied. */
+  status?: AppStatus;
+}
+
+/** Callback's tracker statuses (shared/model/types.ts there): forward only, a rejection from anywhere. */
+export type AppStatus =
+  | 'saved'
+  | 'sent'
+  | 'viewed'
+  | 'test_task'
+  | 'invited'
+  | 'interview'
+  | 'offer'
+  | 'rejected'
+  | 'closed';
+const ORDER: AppStatus[] = [
+  'saved',
+  'sent',
+  'viewed',
+  'test_task',
+  'invited',
+  'interview',
+  'offer',
+];
+export function canMove(from: AppStatus, to: AppStatus) {
+  if (from === 'offer' || from === 'rejected' || from === 'closed') {
+    return false;
+  }
+  return to === 'rejected' || to === 'closed' || ORDER.indexOf(to) > ORDER.indexOf(from);
 }
 export interface AppState {
   space: 'own' | 'sample';
@@ -40,7 +69,8 @@ export interface AppState {
 export type FromApp =
   | ({ from: typeof FROM_APP; type: 'state'; v: number; ask?: boolean } & AppState)
   | { from: typeof FROM_APP; type: 'ack'; qid: string; id: string; score: number; existed: boolean }
-  | { from: typeof FROM_APP; type: 'refuse'; qid: string; reason: 'demo' | 'invalid' };
+  | { from: typeof FROM_APP; type: 'refuse'; qid: string; reason: 'demo' | 'invalid' }
+  | { from: typeof FROM_APP; type: 'statusAck'; qid: string; changed: number; added: number };
 
 export type FromExt =
   | {
@@ -50,7 +80,9 @@ export type FromExt =
       version: string;
       features: readonly string[];
     }
-  | { from: typeof FROM_EXT; type: 'vacancy'; qid: string; vacancy: Captured };
+  | { from: typeof FROM_EXT; type: 'vacancy'; qid: string; vacancy: Captured }
+  /** The board's statuses of the user's responses. `add`: the ones Callback doesn't have become applications. */
+  | { from: typeof FROM_EXT; type: 'statuses'; qid: string; items: Response[]; add: boolean };
 
 /** The same job, whatever the protocol, «www.» or trailing slash. */
 export const sameUrl = (u: string) =>

@@ -1,7 +1,7 @@
 import { browser } from '#imports';
 import { CALLBACK_MATCHES, FEATURES, FROM_APP, FROM_EXT, PROTOCOL, isCallback } from '@/lib/bridge';
 import type { FromApp, FromExt } from '@/lib/bridge';
-import { known, markDelivered, markRefused, outbox } from '@/lib/store';
+import { known, markDelivered, markRefused, markStatusDone, outbox, statusbox } from '@/lib/store';
 
 /**
  * On a Callback page: hands it the jobs sent from other sites and keeps what it says about the user's data
@@ -68,8 +68,28 @@ export default defineContentScript({
         );
       } else if (m.type === 'refuse') {
         void settle(m.qid, async () => markRefused(m.qid, m.reason));
+      } else if (m.type === 'statusAck') {
+        void settle(m.qid, async () =>
+          markStatusDone(m.qid, {
+            changed: m.changed,
+            added: m.added,
+            at: new Date().toISOString(),
+          }),
+        );
       }
     });
+
+    /** Posts one message and waits for Callback's answer to it, or a few seconds. */
+    const handOver = async (qid: string, m: FromExt) =>
+      new Promise<void>((resolve) => {
+        const timer = setTimeout(resolve, 5000);
+        waiting.set(qid, () => {
+          clearTimeout(timer);
+          waiting.delete(qid);
+          resolve();
+        });
+        post(m);
+      });
 
     /** One Callback tab at a time hands the jobs over, each after the last is taken: two tabs would add one twice. */
     const flush = async () =>
@@ -78,18 +98,24 @@ export default defineContentScript({
           return;
         }
         for (const q of await outbox.getValue()) {
-          if (q.refused === 'invalid') {
-            continue;
-          }
-          // oxlint-disable-next-line no-await-in-loop -- one at a time: each waits for Callback's answer
-          await new Promise<void>((resolve) => {
-            const timer = setTimeout(resolve, 5000);
-            waiting.set(q.qid, () => {
-              clearTimeout(timer);
-              waiting.delete(q.qid);
-              resolve();
+          if (q.refused !== 'invalid') {
+            // oxlint-disable-next-line no-await-in-loop -- one at a time: each waits for Callback's answer
+            await handOver(q.qid, {
+              from: FROM_EXT,
+              type: 'vacancy',
+              qid: q.qid,
+              vacancy: q.vacancy,
             });
-            post({ from: FROM_EXT, type: 'vacancy', qid: q.qid, vacancy: q.vacancy });
+          }
+        }
+        for (const q of await statusbox.getValue()) {
+          // oxlint-disable-next-line no-await-in-loop -- the same
+          await handOver(q.qid, {
+            from: FROM_EXT,
+            type: 'statuses',
+            qid: q.qid,
+            items: q.items,
+            add: q.add,
           });
         }
       });
@@ -97,7 +123,13 @@ export default defineContentScript({
     const unwatch = outbox.watch(() => {
       void flush();
     });
-    ctx.onInvalidated(unwatch);
+    const unwatchStatuses = statusbox.watch(() => {
+      void flush();
+    });
+    ctx.onInvalidated(() => {
+      unwatch();
+      unwatchStatuses();
+    });
     // Callback may have loaded before this script or after it: it answers a hello with its state either way.
     hello();
   },

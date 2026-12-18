@@ -19,17 +19,17 @@ import {
   TriangleAlertIcon,
 } from '@vega-ui/icons';
 import type { LucideIcon } from '@vega-ui/icons';
-import { sameUrl } from '@/lib/bridge';
+import { canMove, sameUrl } from '@/lib/bridge';
 import type { SavedJob } from '@/lib/bridge';
 import { fill, list, m } from '@/lib/i18n';
 import { putLetter, responseJobUrl } from '@/lib/letter';
 import type { Put } from '@/lib/letter';
 import { marksOn, turnMarksOff, turnMarksOn } from '@/lib/marks';
 import { quickLook } from '@/lib/quick';
-import { delivered, enqueue, known, outbox } from '@/lib/store';
+import { delivered, enqueue, enqueueStatuses, known, outbox, statusDone } from '@/lib/store';
 import type { Known } from '@/lib/store';
 import { isCallbackOpen, openCallback } from '@/lib/tabs';
-import type { Captured, Extracted, Source } from '@/lib/types';
+import type { Captured, Extracted, Response, Source } from '@/lib/types';
 
 type Read = { kind: 'reading' } | { kind: 'unreachable' } | Extracted;
 type None = Extract<Extracted, { kind: 'none' }>;
@@ -83,6 +83,8 @@ export function App() {
         <Letter have={respondHave} />
       </>
     );
+  } else if (read.kind === 'none' && read.responses) {
+    body = <Responses items={read.responses} app={app} />;
   } else if (read.kind === 'none') {
     body = (
       <NoVacancy
@@ -190,6 +192,170 @@ function watchOutcome(
       stop();
     }
   };
+}
+
+type Synced =
+  | { kind: 'sending' | 'queued'; qid: string }
+  | { kind: 'done'; changed: number; added: number };
+
+/** What the page's statuses would change in Callback, and the responses Callback doesn't have. */
+function planOf(items: Response[], app: Known) {
+  const changes: Response[] = [];
+  const unknown: Response[] = [];
+  for (const r of items) {
+    const have = app.saved.find((s) => sameUrl(s.url) === sameUrl(r.url));
+    if (!have) {
+      unknown.push(r);
+    } else if (!have.status || canMove(have.status, r.status)) {
+      changes.push(r);
+    }
+  }
+  return { changes, unknown };
+}
+
+/** Watches for Callback's answer to one batch of statuses; gives back how to stop watching. */
+function watchSync(qid: string | null, setSynced: Dispatch<SetStateAction<Synced | null>>) {
+  if (!qid) {
+    return () => {};
+  }
+  const check = async () => {
+    const done = await statusDone.getValue();
+    const d = done[qid];
+    if (d) {
+      setSynced({ kind: 'done', changed: d.changed, added: d.added });
+    }
+  };
+  void check();
+  const unwatch = statusDone.watch(() => {
+    void check();
+  });
+  // An open Callback tab answers at once. No answer in a few seconds: it waits for Callback to be opened.
+  const timer = setTimeout(() => {
+    setSynced((s) => (s?.kind === 'sending' ? { kind: 'queued', qid } : s));
+  }, 6000);
+  return () => {
+    unwatch();
+    clearTimeout(timer);
+  };
+}
+
+/** F-06: the board's statuses of the user's responses into Callback's tracker. Only on the user's click. */
+function Responses({ items, app }: { items: Response[]; app: Known | null }) {
+  const [synced, setSynced] = useState<Synced | null>(null);
+  const plan = useMemo(() => (app ? planOf(items, app) : null), [items, app]);
+  const qid = synced && synced.kind !== 'done' ? synced.qid : null;
+  useEffect(() => watchSync(qid, setSynced), [qid]);
+
+  if (items.length === 0) {
+    return <Notice title={fill(m.responses, { count: 0 })} text={m.responsesNone} />;
+  }
+  if (!app || !plan) {
+    return (
+      <Line tone="neutral" action={{ label: m.openCallback, onClick: async () => openCallback() }}>
+        {m.notLinked}
+      </Line>
+    );
+  }
+  const onSend = async (add: boolean) => {
+    const id = await enqueueStatuses(add ? items : plan.changes, add);
+    setSynced({ kind: (await isCallbackOpen()) ? 'sending' : 'queued', qid: id });
+  };
+  const shown = plan.changes.slice(0, 5);
+  return (
+    <>
+      <div data-text-style="label-lg">{fill(m.responses, { count: items.length })}</div>
+      {plan.changes.length > 0 && (
+        <div className="stack-4">
+          <div data-text-style="body-sm">{m.responsesChange}</div>
+          <ul data-text-style="body-sm" className="muted prose-list">
+            {shown.map((r) => (
+              <li key={r.url}>
+                {[r.title, r.company].filter(Boolean).join(' · ')} — {m.boardStatus[r.status]}
+              </li>
+            ))}
+            {plan.changes.length > shown.length && (
+              <li>{fill(m.responsesMore, { count: plan.changes.length - shown.length })}</li>
+            )}
+          </ul>
+        </div>
+      )}
+      {plan.changes.length === 0 && plan.unknown.length === 0 && (
+        <Line tone="success" icon={CheckIcon}>
+          {m.responsesSame}
+        </Line>
+      )}
+      {plan.unknown.length > 0 && (
+        <p data-text-style="body-sm" className="muted">
+          {fill(m.responsesUnknown, { count: plan.unknown.length })}
+        </p>
+      )}
+      <SyncOutcome synced={synced} plan={plan} onSend={onSend} />
+    </>
+  );
+}
+
+function SyncOutcome({
+  synced,
+  plan,
+  onSend,
+}: {
+  synced: Synced | null;
+  plan: { changes: Response[]; unknown: Response[] };
+  onSend: (add: boolean) => Promise<void>;
+}) {
+  if (synced?.kind === 'sending') {
+    return (
+      <Line tone="neutral" busy>
+        {m.statusSending}
+      </Line>
+    );
+  }
+  if (synced?.kind === 'queued') {
+    return (
+      <Line
+        tone="info"
+        action={{ label: m.openCallback, onClick: async () => openCallback('/tracker') }}
+      >
+        {m.statusQueued}
+      </Line>
+    );
+  }
+  if (synced?.kind === 'done') {
+    return (
+      <Line
+        tone="success"
+        icon={CheckIcon}
+        action={{ label: m.open, onClick: async () => openCallback('/tracker') }}
+      >
+        {fill(m.statusDone, { changed: synced.changed, added: synced.added })}
+      </Line>
+    );
+  }
+  return (
+    <div className="row">
+      {plan.changes.length > 0 && (
+        <Button
+          variant="secondary"
+          size="md"
+          className="cb-btn"
+          onClick={async () => onSend(false)}
+        >
+          {m.responsesSync}
+        </Button>
+      )}
+      {plan.unknown.length > 0 && (
+        <Button
+          variant="neutral"
+          appearance="ghost"
+          size="md"
+          className="cb-btn"
+          onClick={async () => onSend(true)}
+        >
+          {m.responsesAdd}
+        </Button>
+      )}
+    </div>
+  );
 }
 
 /** EXT-05: marks in job lists. Off until the user turns them on: then Chrome asks for the boards. */

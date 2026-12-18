@@ -1,7 +1,7 @@
 import { storage } from '#imports';
 import type { AppState } from './bridge';
 import type { Req } from './quick';
-import type { Captured } from './types';
+import type { Captured, Response } from './types';
 
 /** What Callback last told the extension, from the user's own data (never the example's). */
 export interface Known extends AppState {
@@ -51,6 +51,42 @@ export async function markDelivered(qid: string, d: Delivered) {
 export async function markRefused(qid: string, reason: Queued['refused']) {
   const queue = await outbox.getValue();
   await outbox.setValue(queue.map((q) => (q.qid === qid ? { ...q, refused: reason } : q)));
+}
+
+/** Statuses from a board's responses page, waiting for a Callback tab like the jobs do. */
+export interface StatusBatch {
+  qid: string;
+  items: Response[];
+  add: boolean;
+  at: string;
+}
+export const statusbox = storage.defineItem<StatusBatch[]>('local:statusbox', { fallback: [] });
+
+/** What Callback did with them: the popup shows it. The last few only. */
+export interface StatusDone {
+  changed: number;
+  added: number;
+  at: string;
+}
+export const statusDone = storage.defineItem<Record<string, StatusDone>>('local:statusDone', {
+  fallback: {},
+});
+
+export async function enqueueStatuses(items: Response[], add: boolean): Promise<string> {
+  const qid = crypto.randomUUID();
+  const queue = await statusbox.getValue();
+  await statusbox.setValue([...queue, { qid, items, add, at: new Date().toISOString() }]);
+  return qid;
+}
+
+export async function markStatusDone(qid: string, d: StatusDone) {
+  const queue = await statusbox.getValue();
+  await statusbox.setValue(queue.filter((q) => q.qid !== qid));
+  const before = await statusDone.getValue();
+  const recent = Object.entries({ ...before, [qid]: d })
+    .toSorted((a, b) => b[1].at.localeCompare(a[1].at))
+    .slice(0, 20);
+  await statusDone.setValue(Object.fromEntries(recent));
 }
 
 /** Jobs read in lists: only their requirements, enough to score them again against a new resume. The last few hundred. */

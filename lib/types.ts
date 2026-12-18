@@ -22,6 +22,18 @@ export interface Captured {
   bySelection?: boolean;
 }
 
+/** What a board says of a response, in Callback's words. Only these: the rest happens outside the board. */
+export type BoardStatus = 'sent' | 'viewed' | 'invited' | 'rejected';
+
+/** One response on the board's «my responses» page. */
+export interface Response {
+  source: Board;
+  url: string;
+  title: string;
+  company: string;
+  status: BoardStatus;
+}
+
 export type Extracted =
   | { kind: 'vacancy'; vacancy: Captured }
   | {
@@ -32,4 +44,6 @@ export type Extracted =
       selection?: string;
       selectionTitle?: string;
       selectionUrl?: string;
+      /** On the board's page of the user's responses: what it says of each. */
+      responses?: Response[];
     };
