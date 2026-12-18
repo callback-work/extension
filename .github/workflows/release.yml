@@ -1,0 +1,58 @@
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag, e.g. v0.1.0 (created on the selected branch if it doesn't exist)
+        required: true
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.event.inputs.tag || github.ref_name }}
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      TAG: ${{ github.event.inputs.tag || github.ref_name }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - run: npm ci
+
+      # WXT takes the manifest version from package.json: v1.2.3 -> 1.2.3.
+      - name: Set version from tag
+        run: npm version --no-git-tag-version --allow-same-version "${TAG#v}"
+
+      - run: npm run lint
+      - run: npm run format:check
+      - run: npm run compile
+      - run: npm test
+      - run: npm run build
+      - run: npm run zip
+
+      # The stable name serves releases/latest/download/callback-extension-chrome.zip; the versioned copy stays with its release.
+      - name: Versioned copy
+        run: cp .output/callback-extension-chrome.zip ".output/callback-extension-chrome-${TAG#v}.zip"
+
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          assets=(.output/callback-extension-chrome.zip ".output/callback-extension-chrome-${TAG#v}.zip")
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "${assets[@]}" --clobber
+          else
+            gh release create "$TAG" "${assets[@]}" --title "$TAG" --generate-notes --target "$GITHUB_SHA"
+          fi

@@ -28,4 +28,6 @@ export default defineConfig({
     optional_host_permissions: BOARD_MATCHES,
     action: { default_title: 'Callback' },
   },
+  // One name for every version: the release asset is always at releases/latest/download/callback-extension-chrome.zip.
+  zip: { artifactTemplate: 'callback-extension-{{browser}}.zip' },
 });
