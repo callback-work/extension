@@ -4,7 +4,16 @@
  * its model reads the job.
  */
 const REQ_HEAD =
-  /^(требовани|что мы ждём|мы ждём|ожидаем|ты нам подходишь|наши ожидания|requirements|what we expect|you have|must have|qualifications)/i;
+  /^(требовани|что мы ж[её]д|мы ж[её]д|ожида|наши ожидания|ты нам подх|ты нам подойд|вы нам подх|вы нам подойд|что (?:для нас )?важно|нам важно|что нужно|кого мы ищем|мы ищем|необходим|квалификаци|наш стек|стек|requirements|what we expect|what you|you have|you will need|must have|qualifications)/i;
+/** «Ключевые навыки: React, TypeScript», «Навыки: Vue.js, Nuxt.js. Квалификация: Lead»: a list in one line, as hh and Habr write skills. */
+const LIST_LINE =
+  /^(?:ключевые навыки|навыки|стек|технологии|key skills|skills|tech stack)\s*:\s*(.+)$/i;
+const listItems = (s: string) =>
+  (s.split(/\.\s/)[0] ?? '')
+    .split(/[,;]|\s·\s/)
+    .map((x) => x.trim())
+    .filter((x) => x.length > 1 && x.length <= 40)
+    .slice(0, 12);
 const NICE_HEAD = /^(будет плюсом|желательно|преимуществ|nice to have|bonus|plus)/i;
 const HEAD = /^[^\s•\-–*·].{0,60}:?\s*$/;
 
@@ -29,19 +38,29 @@ function haveOf(covered: boolean, hits: number): Have {
   return hits > 0 ? 'partly' : 'no';
 }
 
-/** Null when the text has no requirements under a heading: no opinion, Callback's model will read it. */
-export function quickLook(text: string, resume: string): Quick | null {
+/** The lines under «Требования» and «Будет плюсом»: what the score is counted from. Short, so it can be kept. */
+export interface Req {
+  text: string;
+  must: boolean;
+}
+
+export function requirementsIn(text: string): Req[] {
   const lines = text
     .split('\n')
     .map((l) => l.trim())
     .filter(Boolean);
-  const out: Requirement[] = [];
+  const out: Req[] = [];
   let mode: 'must' | 'nice' | null = null;
   for (const line of lines) {
     const bare = line
       .replace(/^[•\-–*·\d.)\s]+/, '')
       .replace(/[;.]$/, '')
       .trim();
+    const inline = LIST_LINE.exec(bare);
+    if (inline) {
+      out.push(...listItems(inline[1] ?? '').map((text) => ({ text, must: false })));
+      continue;
+    }
     if (REQ_HEAD.test(bare)) {
       mode = 'must';
       continue;
@@ -55,9 +74,20 @@ export function quickLook(text: string, resume: string): Quick | null {
       continue;
     }
     if (mode && bare.length > 1 && bare.length < 140) {
-      out.push({ text: bare, must: mode === 'must', have: 'no' });
+      out.push({ text: bare, must: mode === 'must' });
     }
   }
+  const seen = new Set<string>();
+  return out
+    .filter((q) => !seen.has(q.text.toLowerCase()) && seen.add(q.text.toLowerCase()))
+    .slice(0, 20);
+}
+
+/** Null when the text has no requirements under a heading: no opinion, Callback's model will read it. */
+export const quickLook = (text: string, resume: string): Quick | null =>
+  scoreReqs(requirementsIn(text), resume);
+
+export function scoreReqs(out: Req[], resume: string): Quick | null {
   if (out.length === 0) {
     return null;
   }
@@ -65,7 +95,7 @@ export function quickLook(text: string, resume: string): Quick | null {
   const r = resume.replaceAll(/^[^:\n]{1,30}:\s/gm, '').toLowerCase();
   const words = (s: string) =>
     (s.match(/[a-zа-яё0-9+#/]{3,}/gi) ?? []).map((w) => w.toLowerCase().slice(0, 6));
-  const reqs = out.slice(0, 20).map((q) => {
+  const reqs: Requirement[] = out.map((q) => {
     const tools = q.text.match(/\b[A-Za-z][A-Za-z0-9+#./-]{1,}\b/g) ?? [];
     const toolHit = tools.some((t) => r.includes(t.toLowerCase()));
     const ws = words(q.text);

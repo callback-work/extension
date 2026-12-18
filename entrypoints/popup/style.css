@@ -55,6 +55,24 @@ ul {
 .cb-ext-pop {
   background: var(--card);
 }
+.cb-ext-pop-foot {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 16px 16px;
+  border-top: 1px solid var(--sep);
+}
+.cb-switch-row {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+.cb-switch-text {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
 .cb-ext-pop-head {
   display: flex;
   align-items: center;

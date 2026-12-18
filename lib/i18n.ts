@@ -44,6 +44,26 @@ const ru = {
   demo: 'Callback открыт в примере. Вакансия придёт, когда вернётесь к своим данным.',
   invalid: 'Callback не принял вакансию: в тексте не нашлось вакансии.',
   bySelection: 'Из выделенного текста',
+  marksTitle: 'Оценки в списках вакансий',
+  marksText:
+    'У каждой вакансии в поиске hh, Хабр Карьеры, SuperJob и в Telegram. В LinkedIn и Indeed — у открытых.',
+  marksAsk: 'Chrome спросит доступ к этим сайтам.',
+  marksDenied: 'Без доступа к сайтам оценки в списках не показать.',
+  markWait: 'читаем…',
+  markNoReqs: 'без требований',
+  markSaved: 'в Callback',
+  markPaused: 'пауза',
+  markPausedText:
+    '{{site}} попросил проверку или ограничил запросы, поэтому расширение больше не читает вакансии на этой странице. Если на сайте есть проверка, пройдите её сами и обновите страницу.',
+  markQuick:
+    'Оценка по словам, без модели. Точную даст модель в Callback, когда сохраните вакансию.',
+  markSavedQuick:
+    'Вакансия уже в Callback. Оценка по словам, модель уточнит её, когда откроете вакансию.',
+  markSavedModel: 'Вакансия уже в Callback, это оценка модели.',
+  markOpen: 'Открыть в Callback',
+  markSavedNow: 'Сохранено. Вакансия появится в Callback, когда он будет открыт.',
+  markSaveFailed:
+    'Не получилось прочитать вакансию. Откройте её и сохраните через значок расширения.',
   source: SOURCE_RU,
   format: { office: 'офис', hybrid: 'гибрид', remote: 'удалённо' },
 };
@@ -82,6 +102,25 @@ const en: typeof ru = {
   demo: 'Callback is open in the example. The job arrives when you’re back to your own data.',
   invalid: 'Callback didn’t take the job: no job was found in the text.',
   bySelection: 'From the selected text',
+  marksTitle: 'Scores in job lists',
+  marksText:
+    'On every job in hh, Habr Career, SuperJob search and in Telegram. On LinkedIn and Indeed, on the ones you open.',
+  marksAsk: 'Chrome will ask for access to these sites.',
+  marksDenied: 'Without access to the sites there are no scores in lists.',
+  markWait: 'reading…',
+  markNoReqs: 'no requirements',
+  markSaved: 'in Callback',
+  markPaused: 'paused',
+  markPausedText:
+    '{{site}} asked for a check or limited requests, so the extension stopped reading jobs on this page. If the site shows a check, pass it yourself and reload the page.',
+  markQuick:
+    'Score by words, no model. Callback’s model gives the exact one once you save the job.',
+  markSavedQuick:
+    'The job is in Callback already. Score by words, the model refines it when you open the job.',
+  markSavedModel: 'The job is in Callback already, this is the model’s score.',
+  markOpen: 'Open in Callback',
+  markSavedNow: 'Saved. The job reaches Callback when it’s open.',
+  markSaveFailed: 'Couldn’t read the job. Open it and save it with the extension icon.',
   source: {
     hh: 'hh.ru',
     habr: 'Habr Career',

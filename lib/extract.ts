@@ -30,6 +30,12 @@ export async function extract(): Promise<Extracted> {
   };
 }
 
+/** A job page fetched, not open: the same readers on its parsed document. */
+export async function readDoc(board: Board, url: URL, doc: Document): Promise<Captured | null> {
+  const v = await READERS[board](url, doc);
+  return v?.title && v.text.length >= 80 ? tidy(v) : null;
+}
+
 export function boardOf(host: string): Board | null {
   const h = host.replace(/^www\./, '');
   if (/(^|\.)(hh\.ru|hh\.kz|hh\.uz|rabota\.by)$/.test(h)) {
@@ -426,7 +432,7 @@ async function telegram(url: URL, doc: Document): Promise<Captured | null> {
   return post ? fromPost(post, `https://t.me/${channel}/${id}`) : null;
 }
 
-function fromPost(post: Element, url: string): Captured | null {
+export function fromPost(post: Element, url: string): Captured | null {
   const body = post.querySelector('.tgme_widget_message_text');
   if (!body) {
     return null;

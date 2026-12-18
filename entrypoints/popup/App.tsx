@@ -1,7 +1,16 @@
 import { browser } from '#imports';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useId, useMemo, useState } from 'react';
 import type { Dispatch, ReactNode, SetStateAction } from 'react';
-import { Alert, AlertContent, Button, Icon, Spinner } from '@vega-ui/react';
+import {
+  Alert,
+  AlertContent,
+  Button,
+  Icon,
+  Spinner,
+  Switch,
+  SwitchIndicator,
+  SwitchInput,
+} from '@vega-ui/react';
 import {
   CheckIcon,
   CircleQuestionMarkIcon,
@@ -13,6 +22,7 @@ import type { LucideIcon } from '@vega-ui/icons';
 import { sameUrl } from '@/lib/bridge';
 import type { SavedJob } from '@/lib/bridge';
 import { fill, list, m } from '@/lib/i18n';
+import { marksOn, turnMarksOff, turnMarksOn } from '@/lib/marks';
 import { quickLook } from '@/lib/quick';
 import { delivered, enqueue, known, outbox } from '@/lib/store';
 import type { Known } from '@/lib/store';
@@ -94,6 +104,7 @@ export function App() {
         </Button>
       </div>
       <div className="stack">{body}</div>
+      <MarksSwitch />
     </div>
   );
 }
@@ -165,6 +176,60 @@ function watchOutcome(
       stop();
     }
   };
+}
+
+/** EXT-05: marks in job lists. Off until the user turns them on: then Chrome asks for the boards. */
+function MarksSwitch() {
+  const id = useId();
+  const [on, setOn] = useState<boolean | null>(null);
+  const [denied, setDenied] = useState(false);
+  const [tabId, setTabId] = useState<number>();
+  useEffect(() => {
+    const load = async () => {
+      const [tab] = await browser.tabs.query({ active: true, currentWindow: true });
+      setTabId(tab?.id);
+      setOn(await marksOn());
+    };
+    void load();
+  }, []);
+  const change = async (next: boolean) => {
+    if (next) {
+      // Straight from the click, nothing awaited before: Chrome asks for sites only on the user's gesture.
+      const granted = await turnMarksOn(tabId);
+      setDenied(!granted);
+      setOn(granted);
+    } else {
+      await turnMarksOff();
+      setOn(false);
+    }
+  };
+  if (on === null) {
+    return null;
+  }
+  return (
+    <div className="cb-ext-pop-foot">
+      <div className="cb-switch-row">
+        <span className="cb-switch-text">
+          <span id={`${id}-l`} data-text-style="label">
+            {m.marksTitle}
+          </span>
+          <span id={`${id}-d`} data-text-style="body-sm" className="muted">
+            {on ? m.marksText : `${m.marksText} ${m.marksAsk}`}
+          </span>
+        </span>
+        <Switch size="sm" className="cb-switch">
+          <SwitchInput
+            checked={on}
+            onChange={async (e: { target: { checked: boolean } }) => change(e.target.checked)}
+            aria-labelledby={`${id}-l`}
+            aria-describedby={`${id}-d`}
+          />
+          <SwitchIndicator className="cb-switch-thumb" />
+        </Switch>
+      </div>
+      {denied && <Line tone="warning">{m.marksDenied}</Line>}
+    </div>
+  );
 }
 
 function Notice({ title, text }: { title: string; text: string }) {

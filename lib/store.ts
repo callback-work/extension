@@ -1,5 +1,6 @@
 import { storage } from '#imports';
 import type { AppState } from './bridge';
+import type { Req } from './quick';
 import type { Captured } from './types';
 
 /** What Callback last told the extension, from the user's own data (never the example's). */
@@ -50,4 +51,21 @@ export async function markDelivered(qid: string, d: Delivered) {
 export async function markRefused(qid: string, reason: Queued['refused']) {
   const queue = await outbox.getValue();
   await outbox.setValue(queue.map((q) => (q.qid === qid ? { ...q, refused: reason } : q)));
+}
+
+/** Jobs read in lists: only their requirements, enough to score them again against a new resume. The last few hundred. */
+export interface ListRead {
+  reqs: Req[];
+  at: string;
+}
+export const listReads = storage.defineItem<Record<string, ListRead>>('local:listReads', {
+  fallback: {},
+});
+
+export async function rememberRead(url: string, reqs: Req[]) {
+  const before = await listReads.getValue();
+  const recent = Object.entries({ ...before, [url]: { reqs, at: new Date().toISOString() } })
+    .toSorted((a, b) => b[1].at.localeCompare(a[1].at))
+    .slice(0, 400);
+  await listReads.setValue(Object.fromEntries(recent));
 }
