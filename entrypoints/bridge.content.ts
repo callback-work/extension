@@ -1,7 +1,16 @@
 import { browser } from '#imports';
 import { CALLBACK_MATCHES, FEATURES, FROM_APP, FROM_EXT, PROTOCOL, isCallback } from '@/lib/bridge';
 import type { FromApp, FromExt } from '@/lib/bridge';
-import { known, markDelivered, markRefused, markStatusDone, outbox, statusbox } from '@/lib/store';
+import {
+  known,
+  markDelivered,
+  markRefused,
+  markStatusDone,
+  outbox,
+  pendingResume,
+  resumeTaken,
+  statusbox,
+} from '@/lib/store';
 
 /**
  * On a Callback page: hands it the jobs sent from other sites and keeps what it says about the user's data
@@ -68,6 +77,8 @@ export default defineContentScript({
         );
       } else if (m.type === 'refuse') {
         void settle(m.qid, async () => markRefused(m.qid, m.reason));
+      } else if (m.type === 'resumeAck') {
+        void settle(m.qid, async () => resumeTaken(m.qid));
       } else if (m.type === 'statusAck') {
         void settle(m.qid, async () =>
           markStatusDone(m.qid, {
@@ -108,6 +119,15 @@ export default defineContentScript({
             });
           }
         }
+        const resume = await pendingResume.getValue();
+        if (resume) {
+          await handOver(resume.qid, {
+            from: FROM_EXT,
+            type: 'resume',
+            qid: resume.qid,
+            resume: resume.resume,
+          });
+        }
         for (const q of await statusbox.getValue()) {
           // oxlint-disable-next-line no-await-in-loop -- the same
           await handOver(q.qid, {
@@ -126,9 +146,13 @@ export default defineContentScript({
     const unwatchStatuses = statusbox.watch(() => {
       void flush();
     });
+    const unwatchResume = pendingResume.watch(() => {
+      void flush();
+    });
     ctx.onInvalidated(() => {
       unwatch();
       unwatchStatuses();
+      unwatchResume();
     });
     // Callback may have loaded before this script or after it: it answers a hello with its state either way.
     hello();

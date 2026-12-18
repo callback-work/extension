@@ -1,4 +1,4 @@
-import type { Captured, Response } from './types';
+import type { Captured, CapturedResume, Response } from './types';
 
 /**
  * Callback has no server: the jobs live in the user's browser, in the Callback page's own storage. The extension
@@ -10,7 +10,7 @@ export const FROM_APP = 'callback-app';
 export const FROM_EXT = 'callback-ext';
 
 /** What this version can do: Callback shows the screens of the rest as still to come. */
-export const FEATURES = ['vacancy', 'insert', 'sync'] as const;
+export const FEATURES = ['vacancy', 'insert', 'sync', 'resume'] as const;
 
 /** Where Callback runs. Locally only on its dev and preview ports: other apps on localhost aren't Callback. */
 export const CALLBACK_MATCHES = [
@@ -70,7 +70,8 @@ export type FromApp =
   | ({ from: typeof FROM_APP; type: 'state'; v: number; ask?: boolean } & AppState)
   | { from: typeof FROM_APP; type: 'ack'; qid: string; id: string; score: number; existed: boolean }
   | { from: typeof FROM_APP; type: 'refuse'; qid: string; reason: 'demo' | 'invalid' }
-  | { from: typeof FROM_APP; type: 'statusAck'; qid: string; changed: number; added: number };
+  | { from: typeof FROM_APP; type: 'statusAck'; qid: string; changed: number; added: number }
+  | { from: typeof FROM_APP; type: 'resumeAck'; qid: string };
 
 export type FromExt =
   | {
@@ -82,7 +83,9 @@ export type FromExt =
     }
   | { from: typeof FROM_EXT; type: 'vacancy'; qid: string; vacancy: Captured }
   /** The board's statuses of the user's responses. `add`: the ones Callback doesn't have become applications. */
-  | { from: typeof FROM_EXT; type: 'statuses'; qid: string; items: Response[]; add: boolean };
+  | { from: typeof FROM_EXT; type: 'statuses'; qid: string; items: Response[]; add: boolean }
+  /** The user's resume from a board: Callback opens it in its own «add a resume», nothing is parsed unasked. */
+  | { from: typeof FROM_EXT; type: 'resume'; qid: string; resume: CapturedResume };
 
 /** The same job, whatever the protocol, «www.» or trailing slash. */
 export const sameUrl = (u: string) =>

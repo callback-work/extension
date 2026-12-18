@@ -38,6 +38,13 @@ const ru = {
   already: 'Эта вакансия уже в Callback, оценка {{score}}.',
   alreadyQuick: 'Эта вакансия уже в Callback, оценка ≈{{score}}.',
   respond: 'Отклик на вакансию из Callback',
+  resumeTitle: 'Резюме на этой странице',
+  resumeText:
+    'Callback откроет его в «Добавить резюме»: вы проверите текст, и модель разберёт его по разделам.',
+  resumeOwn: 'Загружайте только своё резюме.',
+  resumeSend: 'Загрузить в Callback',
+  resumeEmpty:
+    'Текст резюме на этой странице не нашёлся. Дождитесь, пока страница загрузится, и откройте расширение снова.',
   responses: 'Откликов на странице: {{count}}',
   responsesChange: 'Изменится в Callback:',
   responsesMore: 'и ещё {{count}}',
@@ -127,6 +134,13 @@ const en: typeof ru = {
   already: 'This job is already in Callback, score {{score}}.',
   alreadyQuick: 'This job is already in Callback, score ≈{{score}}.',
   respond: 'Applying to a job from Callback',
+  resumeTitle: 'Resume on this page',
+  resumeText:
+    'Callback opens it in «Add resume»: you check the text, and the model sorts it into sections.',
+  resumeOwn: 'Load only your own resume.',
+  resumeSend: 'Load into Callback',
+  resumeEmpty:
+    'No resume text found on this page. Wait for it to load and open the extension again.',
   responses: 'Applications on this page: {{count}}',
   responsesChange: 'Will change in Callback:',
   responsesMore: 'and {{count}} more',

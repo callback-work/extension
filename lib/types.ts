@@ -34,6 +34,14 @@ export interface Response {
   status: BoardStatus;
 }
 
+/** A resume read from a board, for Callback's resume parser. */
+export interface CapturedResume {
+  source: Board;
+  url: string;
+  title: string;
+  text: string;
+}
+
 export type Extracted =
   | { kind: 'vacancy'; vacancy: Captured }
   | {
@@ -46,4 +54,6 @@ export type Extracted =
       selectionUrl?: string;
       /** On the board's page of the user's responses: what it says of each. */
       responses?: Response[];
+      /** On a resume or profile page: its text, for Callback to parse. */
+      resume?: { title: string; text: string } | null;
     };

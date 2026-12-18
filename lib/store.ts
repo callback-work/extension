@@ -1,7 +1,7 @@
 import { storage } from '#imports';
 import type { AppState } from './bridge';
 import type { Req } from './quick';
-import type { Captured, Response } from './types';
+import type { Captured, CapturedResume, Response } from './types';
 
 /** What Callback last told the extension, from the user's own data (never the example's). */
 export interface Known extends AppState {
@@ -87,6 +87,23 @@ export async function markStatusDone(qid: string, d: StatusDone) {
     .toSorted((a, b) => b[1].at.localeCompare(a[1].at))
     .slice(0, 20);
   await statusDone.setValue(Object.fromEntries(recent));
+}
+
+/** The resume sent to Callback, until a Callback tab takes it. One at a time: a newer one replaces it. */
+export const pendingResume = storage.defineItem<{ qid: string; resume: CapturedResume } | null>(
+  'local:pendingResume',
+  { fallback: null },
+);
+
+export async function sendResume(resume: CapturedResume) {
+  await pendingResume.setValue({ qid: crypto.randomUUID(), resume });
+}
+
+export async function resumeTaken(qid: string) {
+  const now = await pendingResume.getValue();
+  if (now?.qid === qid) {
+    await pendingResume.setValue(null);
+  }
 }
 
 /** Jobs read in lists: only their requirements, enough to score them again against a new resume. The last few hundred. */

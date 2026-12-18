@@ -26,10 +26,18 @@ import { putLetter, responseJobUrl } from '@/lib/letter';
 import type { Put } from '@/lib/letter';
 import { marksOn, turnMarksOff, turnMarksOn } from '@/lib/marks';
 import { quickLook } from '@/lib/quick';
-import { delivered, enqueue, enqueueStatuses, known, outbox, statusDone } from '@/lib/store';
+import {
+  delivered,
+  enqueue,
+  enqueueStatuses,
+  known,
+  outbox,
+  sendResume,
+  statusDone,
+} from '@/lib/store';
 import type { Known } from '@/lib/store';
 import { isCallbackOpen, openCallback } from '@/lib/tabs';
-import type { Captured, Extracted, Response, Source } from '@/lib/types';
+import type { Board, Captured, Extracted, Response, Source } from '@/lib/types';
 
 type Read = { kind: 'reading' } | { kind: 'unreachable' } | Extracted;
 type None = Extract<Extracted, { kind: 'none' }>;
@@ -83,6 +91,8 @@ export function App() {
         <Letter have={respondHave} />
       </>
     );
+  } else if (read.kind === 'none' && read.board && read.resume !== undefined) {
+    body = <ResumeFound read={read} board={read.board} />;
   } else if (read.kind === 'none' && read.responses) {
     body = <Responses items={read.responses} app={app} />;
   } else if (read.kind === 'none') {
@@ -192,6 +202,44 @@ function watchOutcome(
       stop();
     }
   };
+}
+
+/** R-02: the user's resume from a board into Callback's «add a resume». Opens Callback: the rest happens there. */
+function ResumeFound({ read, board }: { read: None; board: Board }) {
+  const { resume } = read;
+  if (!resume) {
+    return <Notice title={m.resumeTitle} text={m.resumeEmpty} />;
+  }
+  return (
+    <>
+      <div className="stack-4">
+        <div data-text-style="label-lg">{resume.title}</div>
+        <div data-text-style="body-sm" className="muted">
+          {m.source[board]}
+        </div>
+      </div>
+      <p data-text-style="body-sm" className="muted">
+        {m.resumeText} {m.resumeOwn}
+      </p>
+      <Button
+        variant="secondary"
+        size="md"
+        className="cb-btn"
+        style={{ width: '100%' }}
+        onClick={async () => {
+          await sendResume({
+            source: board,
+            url: read.url,
+            title: resume.title,
+            text: resume.text,
+          });
+          await openCallback('/resumes');
+        }}
+      >
+        {m.resumeSend}
+      </Button>
+    </>
+  );
 }
 
 type Synced =
