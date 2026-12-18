@@ -1,6 +1,8 @@
 import { browser } from '#imports';
 import { CALLBACK_MATCHES, FEATURES, FROM_APP, FROM_EXT, PROTOCOL, isCallback } from '@/lib/bridge';
 import type { FromApp, FromExt } from '@/lib/bridge';
+import { letterTaken, mailWatch, mailbox } from '@/lib/mail';
+import type { CheckResult, MailMessage, MailReply } from '@/lib/mail';
 import {
   known,
   markDelivered,
@@ -43,29 +45,33 @@ export default defineContentScript({
       waiting.get(qid)?.();
     };
 
+    const onState = (m: Extract<FromApp, { type: 'state' }>) => {
+      // Callback started after this script: it asks who is there.
+      if (m.ask) {
+        hello();
+      }
+      space = m.space;
+      // The example's resume and jobs are made up: the popup keeps scoring against the user's own.
+      if (m.space === 'own') {
+        void known.setValue({
+          space: m.space,
+          resume: m.resume,
+          saved: m.saved,
+          reminders: m.reminders,
+          origin: location.origin,
+          at: new Date().toISOString(),
+        });
+      }
+      void flush();
+    };
+
     ctx.addEventListener(window, 'message', (e: MessageEvent<FromApp>) => {
       if (e.source !== window || e.origin !== location.origin || e.data?.from !== FROM_APP) {
         return;
       }
       const m = e.data;
       if (m.type === 'state') {
-        // Callback started after this script: it asks who is there.
-        if (m.ask) {
-          hello();
-        }
-        space = m.space;
-        // The example's resume and jobs are made up: the popup keeps scoring against the user's own.
-        if (m.space === 'own') {
-          void known.setValue({
-            space: m.space,
-            resume: m.resume,
-            saved: m.saved,
-            reminders: m.reminders,
-            origin: location.origin,
-            at: new Date().toISOString(),
-          });
-        }
-        void flush();
+        onState(m);
       } else if (m.type === 'ack') {
         void settle(m.qid, async () =>
           markDelivered(m.qid, {
@@ -80,6 +86,10 @@ export default defineContentScript({
         void settle(m.qid, async () => markRefused(m.qid, m.reason));
       } else if (m.type === 'resumeAck') {
         void settle(m.qid, async () => resumeTaken(m.qid));
+      } else if (m.type === 'mail' || m.type === 'mailCheck' || m.type === 'mailWatch') {
+        void onMail(m);
+      } else if (m.type === 'lettersAck') {
+        void settle(m.qid, async () => letterTaken(m.qid));
       } else if (m.type === 'statusAck') {
         void settle(m.qid, async () =>
           markStatusDone(m.qid, {
@@ -90,6 +100,31 @@ export default defineContentScript({
         );
       }
     });
+
+    /** The mail requests go on to the background, which alone may start the helper. */
+    const onMail = async (m: Extract<FromApp, { type: 'mail' | 'mailCheck' | 'mailWatch' }>) => {
+      // The example's mailbox is made up: no request of it reaches the real one.
+      const own = space === 'own';
+      if (m.type === 'mailWatch') {
+        if (own) {
+          await mailWatch.setValue(m.watch);
+          if (!m.watch) {
+            await mailbox.setValue([]);
+          }
+        }
+        return;
+      }
+      let res: MailReply = { error: 'demo' };
+      if (m.type === 'mail' && (own || m.req.type === 'ping')) {
+        const ask: MailMessage = { mail: m.req };
+        res = await browser.runtime.sendMessage(ask);
+      } else if (m.type === 'mailCheck' && own) {
+        const ask: MailMessage = { mailCheck: true };
+        const checked: CheckResult = await browser.runtime.sendMessage(ask);
+        res = 'error' in checked ? checked : { ok: true, ...checked };
+      }
+      post({ from: FROM_EXT, type: 'mailReply', qid: m.qid, res });
+    };
 
     /** Posts one message and waits for Callback's answer to it, or a few seconds. */
     const handOver = async (qid: string, m: FromExt) =>
@@ -139,6 +174,16 @@ export default defineContentScript({
             add: q.add,
           });
         }
+        for (const b of await mailbox.getValue()) {
+          // oxlint-disable-next-line no-await-in-loop -- the same
+          await handOver(b.qid, {
+            from: FROM_EXT,
+            type: 'letters',
+            qid: b.qid,
+            address: b.address,
+            letters: b.letters,
+          });
+        }
       });
 
     const unwatch = outbox.watch(() => {
@@ -150,10 +195,14 @@ export default defineContentScript({
     const unwatchResume = pendingResume.watch(() => {
       void flush();
     });
+    const unwatchMail = mailbox.watch(() => {
+      void flush();
+    });
     ctx.onInvalidated(() => {
       unwatch();
       unwatchStatuses();
       unwatchResume();
+      unwatchMail();
     });
     // Callback may have loaded before this script or after it: it answers a hello with its state either way.
     hello();
