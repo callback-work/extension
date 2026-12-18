@@ -61,7 +61,8 @@ export function quickLook(text: string, resume: string): Quick | null {
   if (out.length === 0) {
     return null;
   }
-  const r = resume.toLowerCase();
+  // The labels («Опыт:», «Образование:») are not the candidate's words: «высшее образование» isn't half met by the label.
+  const r = resume.replaceAll(/^[^:\n]{1,30}:\s/gm, '').toLowerCase();
   const words = (s: string) =>
     (s.match(/[a-zа-яё0-9+#/]{3,}/gi) ?? []).map((w) => w.toLowerCase().slice(0, 6));
   const reqs = out.slice(0, 20).map((q) => {
