@@ -1,0 +1,165 @@
+/* Callback поверх компонентов VegaUI. Только свои классы cb-* (их ставят обёртки в shared/ui), публичные атрибуты
+   (data-variant, data-appearance, data-size) и документированные переменные компонентов. Внутренние классы VegaUI не трогаем. */
+
+/* ---------- Badge: cb-badge (primitives.tsx) ---------- */
+/* Ghost, размер xs по умолчанию, высоты на сетке 2 px, текст как label-sm и label. */
+.cb-badge {
+  font-family: var(--font-family);
+  font-weight: 500;
+  gap: 4px;
+}
+.cb-badge[data-size='xs'] {
+  --badge-size: 20px;
+  --badge-font-size: 12px;
+  line-height: 16px;
+  padding-inline: 8px;
+}
+.cb-badge[data-size='sm'] {
+  --badge-size: 24px;
+  --badge-font-size: 14px;
+  line-height: 20px;
+  padding-inline: 10px;
+}
+.cb-badge[data-size='md'] {
+  --badge-size: 28px;
+  --badge-font-size: 14px;
+  line-height: 20px;
+  padding-inline: 12px;
+}
+/* Статусы: текст токенами Callback, у VegaUI янтарь 2,8:1 и зелёный 3,8:1 на светлой теме. */
+.cb-badge[data-variant='warning'] {
+  --badge-color: var(--amber-text);
+}
+.cb-badge[data-variant='success'] {
+  --badge-color: var(--green-text);
+}
+/* Нейтральный: счётчики и метки без статуса. */
+.cb-badge[data-variant='neutral'] {
+  --badge-color: var(--label-2);
+  --badge-background-color: var(--fill);
+}
+/* Оттенки палитры для этапов отклика (STAGE_TONE), рецепт ghost из VegaUI. */
+.cb-badge[data-variant='gray'] {
+  --badge-color: var(--color-gray-accent-700);
+  --badge-background-color: oklch(
+    from var(--color-gray-500) l calc(c + var(--badge-chroma-ratio)) h / 0.12
+  );
+}
+.cb-badge[data-variant='beryl'] {
+  --badge-color: var(--color-beryl-accent-700);
+  --badge-background-color: oklch(
+    from var(--color-beryl-500) l calc(c + var(--badge-chroma-ratio)) h / 0.12
+  );
+}
+.cb-badge[data-variant='amethyst'] {
+  --badge-color: var(--color-amethyst-accent-700);
+  --badge-background-color: oklch(
+    from var(--color-amethyst-500) l calc(c + var(--badge-chroma-ratio)) h / 0.12
+  );
+}
+.cb-badge[data-variant='pink'] {
+  --badge-color: var(--color-pink-accent-700);
+  --badge-background-color: oklch(
+    from var(--color-pink-500) l calc(c + var(--badge-chroma-ratio)) h / 0.12
+  );
+}
+.cb-badge[data-variant='orange'] {
+  --badge-color: var(--color-orange-accent-800);
+  --badge-background-color: oklch(
+    from var(--color-orange-500) l calc(c + var(--badge-chroma-ratio)) h / 0.12
+  );
+}
+
+/* ---------- Button: cb-btn (primitives.tsx) ---------- */
+/* Подпись в весе Accent и в одну строку: если места мало, кнопки переносятся целиком, а не подпись внутри. */
+.cb-btn {
+  font-family: var(--heading-font-family);
+  white-space: nowrap;
+}
+/* Тона (data-tone) для ghost и transparent: кнопка внутри цветной строки состояния, только в строке своего тона.
+   negative для ошибок, warning для проверки, info для ожидания, positive для успеха. */
+.cb-btn[data-tone='negative'] {
+  --tone-text: var(--color-red-accent-700);
+  --tone-base: var(--color-red-500);
+}
+.cb-btn[data-tone='warning'] {
+  --tone-text: var(--amber-text);
+  --tone-base: var(--color-amber-500);
+}
+.cb-btn[data-tone='info'] {
+  --tone-text: var(--color-blue-accent-700);
+  --tone-base: var(--color-blue-500);
+}
+.cb-btn[data-tone='positive'] {
+  --tone-text: var(--color-green-accent-800);
+  --tone-base: var(--color-green-500);
+}
+.cb-btn[data-tone]:is([data-appearance='ghost'], [data-appearance='transparent']) {
+  --button-color: var(--tone-text);
+  --button-color-hover: var(--tone-text);
+  --button-color-active: var(--tone-text);
+  --button-border-color: transparent;
+  --button-border-color-hover: transparent;
+  --button-border-color-active: transparent;
+}
+.cb-btn[data-tone][data-appearance='ghost'] {
+  --button-background-color: oklch(from var(--tone-base) l c h / 0.14);
+  --button-background-color-hover: oklch(from var(--tone-base) l c h / 0.22);
+  --button-background-color-active: oklch(from var(--tone-base) l c h / 0.28);
+}
+.cb-btn[data-tone][data-appearance='transparent'] {
+  --button-background-color: transparent;
+  --button-background-color-hover: oklch(from var(--tone-base) l c h / 0.12);
+  --button-background-color-active: oklch(from var(--tone-base) l c h / 0.18);
+}
+/* kind="danger": необратимое удаление. */
+.cb-btn[data-tone='negative'][data-appearance='fill'] {
+  --button-color: var(--color-white);
+  --button-color-hover: var(--color-white);
+  --button-color-active: var(--color-white);
+  --button-background-color: var(--color-red-accent-500);
+  --button-background-color-hover: var(--color-red-accent-600);
+  --button-background-color-active: var(--color-red-accent-700);
+  --button-border-color: transparent;
+}
+
+/* ---------- Поля: cb-field (form.tsx) ---------- */
+/* Скругление полей треть высоты. --br-ratio читается на каждом контроле, поэтому задаётся на обёртке поля.
+   Кнопки внутри поля (календарь, часы, показ пароля) высотой с поле и берут его же скругление, как в VegaUI. */
+.cb-field {
+  --br-ratio: 0.333;
+}
+.cb-field input {
+  border-radius: calc(var(--input-size) * var(--br-ratio));
+}
+
+/* ---------- Switch: cb-switch, cb-switch-thumb (form.tsx) ---------- */
+/* Меняется только ручка, дорожка как в VegaUI. */
+/* Тень отделяет белую ручку от светлой дорожки выключенного переключателя. */
+.cb-switch-thumb {
+  box-shadow:
+    0 1px 3px rgb(0 0 0 / 0.18),
+    0 0 0 0.5px rgb(0 0 0 / 0.06);
+}
+/* Включённый трек в тёмной теме почти белый, а ручка VegaUI белая (1,1:1): ручка цвета текста на кнопке. */
+.cb-switch:has(input:checked) {
+  --switch-indicator-color: var(--btn-text);
+}
+
+/* ---------- SegmentedControl: cb-seg, cb-seg-thumb, cb-seg-item (form.tsx) ---------- */
+/* Радиусы явно: на холсте каждый компонент обёрнут в свой элемент, и `border-radius: inherit` у частей теряется. */
+.cb-seg-thumb,
+.cb-seg-item {
+  border-radius: calc(var(--segmented-control-size) * var(--segmented-control-br-ratio));
+}
+
+/* ---------- Tabs: cb-tabs, cb-tab-list (form.tsx) ---------- */
+/* Корень не участвует в раскладке: список и панели встают в стопку родителя, отступы задаёт она. Плашка выбранной вкладки на заливке bg. */
+.cb-tabs {
+  display: contents;
+  --tabs-indicator-color: var(--bg);
+  --tabs-selected-color: var(--label);
+}
+.cb-tab-list {
+  margin-block-end: 0;
+}

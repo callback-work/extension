@@ -16,21 +16,33 @@
     "lint": "oxlint",
     "lint:fix": "oxlint --fix",
     "format": "oxfmt",
-    "format:check": "oxfmt --check"
+    "format:check": "oxfmt --check",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:coverage": "vitest run --coverage"
   },
   "dependencies": {
+    "@fontsource/montserrat": "^5.3.1",
+    "@vega-ui/icons": "^3.1.0",
+    "@vega-ui/react": "^3.1.0",
+    "@vega-ui/theme-core": "^3.1.0",
     "react": "^19.2.4",
     "react-dom": "^19.2.4"
   },
   "devDependencies": {
+    "@testing-library/dom": "^10.4.2",
+    "@testing-library/react": "^16.3.3",
     "@types/react": "^19.2.14",
     "@types/react-dom": "^19.2.3",
+    "@vitest/coverage-v8": "^5.1.2",
     "@wxt-dev/module-react": "^1.1.5",
     "config-oxc": "github:callback-work/config-oxc#v0.1.0",
+    "jsdom": "^29.1.1",
     "oxfmt": "^0.74.0",
     "oxlint": "^1.89.0",
     "oxlint-tsgolint": "^7.0.2005",
     "typescript": "^7.0.2",
+    "vitest": "^5.1.2",
     "web-ext": "^10.5.0",
     "wxt": "^0.21.3"
   }

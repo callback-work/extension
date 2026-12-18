@@ -1,0 +1,137 @@
+/* Тема Callback поверх @vega-ui/theme-core. Класс .callback стоит на <html> рядом с .light или .dark (index.html, settings/model/theme.ts).
+   Бренд задаётся семантическими переменными VegaUI: их читают и компоненты VegaUI, и CSS Callback.
+   Токены Callback, у которых в VegaUI есть та же роль, ссылаются на неё. Остальные заданы здесь же для обеих тем.
+   Совпадает с tokens.json системы Callback. */
+.callback {
+  /* Forms: one rhythm everywhere. --form-gap between fields and groups, --field-gap between a label, its control and its hint. */
+  /* Icon and avatar containers: one round shape on a neutral fill, three sizes. */
+  --tile-xs: 24px;
+  --tile-sm: 28px;
+  --tile-md: 36px;
+  --tile-lg: 56px;
+  --form-gap: 20px;
+  --field-gap: 8px;
+  --font-family: Montserrat, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --heading-font-family: var(--font-family);
+  /* Кнопки, сегменты и бейджи капсулами. Поля возвращают треть высоты в vega-overrides.css. */
+  --br-ratio: 0.5;
+
+  --card: var(--background-color);
+  --label: var(--label-primary);
+  --label-2: var(--label-secondary);
+  --sep: var(--separator-opaque);
+  --focus: var(--focus-color);
+  --red: var(--color-error);
+
+  --amber: #ffa600;
+  --scrim: rgba(13, 15, 20, 0.36);
+
+  /* Шкала текста Callback в стилях VegaUI (textStyle у Text и Heading, атрибут data-text-style).
+     Montserrat подключён в весах 400 и 500, поэтому заголовки 500, а не 600 как в VegaUI. */
+  --text-caption-font-size: 12px;
+  --text-caption-line-height: 16px;
+  --text-caption-font-weight: 400;
+  --text-caption-letter-spacing: normal;
+  --text-label-sm-font-size: 12px;
+  --text-label-sm-line-height: 16px;
+  --text-label-sm-font-weight: 500;
+  --text-label-sm-letter-spacing: normal;
+  --text-body-sm-font-size: 14px;
+  --text-body-sm-line-height: 20px;
+  --text-body-sm-font-weight: 400;
+  --text-body-sm-letter-spacing: normal;
+  --text-label-font-size: 14px;
+  --text-label-line-height: 20px;
+  --text-label-font-weight: 500;
+  --text-label-letter-spacing: normal;
+  --text-body-font-size: 16px;
+  --text-body-line-height: 24px;
+  --text-body-font-weight: 400;
+  --text-body-letter-spacing: normal;
+  --text-label-lg-font-size: 16px;
+  --text-label-lg-line-height: 24px;
+  --text-label-lg-font-weight: 500;
+  --text-label-lg-letter-spacing: normal;
+  --text-body-lg-font-size: 18px;
+  --text-body-lg-line-height: 26px;
+  --text-body-lg-font-weight: 400;
+  --text-body-lg-letter-spacing: normal;
+  --text-title-sm-font-size: 16px;
+  --text-title-sm-line-height: 24px;
+  --text-title-sm-font-weight: 500;
+  --text-title-sm-letter-spacing: normal;
+  --text-title-font-size: 18px;
+  --text-title-line-height: 24px;
+  --text-title-font-weight: 500;
+  --text-title-letter-spacing: normal;
+  --text-title-lg-font-size: 20px;
+  --text-title-lg-line-height: 26px;
+  --text-title-lg-font-weight: 500;
+  --text-title-lg-letter-spacing: normal;
+  --text-heading-sm-font-size: 22px;
+  --text-heading-sm-line-height: 28px;
+  --text-heading-sm-font-weight: 500;
+  --text-heading-sm-letter-spacing: normal;
+  --text-heading-font-size: 24px;
+  --text-heading-line-height: 30px;
+  --text-heading-font-weight: 500;
+  --text-heading-letter-spacing: -0.4px;
+  --text-heading-lg-font-size: 32px;
+  --text-heading-lg-line-height: 40px;
+  --text-heading-lg-font-weight: 500;
+  --text-heading-lg-letter-spacing: -0.6px;
+  --text-display-font-size: 48px;
+  --text-display-line-height: 56px;
+  --text-display-font-weight: 500;
+  --text-display-letter-spacing: -1px;
+}
+
+.callback.light {
+  --background-color: #ffffff;
+  --text-color: #171e24;
+  --label-secondary: #495767;
+  --separator-opaque: #e5e8ec;
+  --border-color: #e5e8ec;
+  --focus-color: #0071df;
+  --color-error: #db192f;
+
+  /* Утопленные элементы: плитки, вкладки, фон боковой панели. */
+  --bg: #f3f5f8;
+  /* Карточки на странице. */
+  --surface-subtle: #f8f9fb;
+  --fill: #e7eef5;
+  --link: #0066c7;
+  --btn: #171e24;
+  --btn-text: #ffffff;
+  --amber-bg: #fdf4e7;
+  --amber-text: #8a5700;
+  --green-text: #00572a;
+
+  --shadow-sm: 0 6px 20px rgba(23, 24, 26, 0.08);
+  --shadow-md: 0 12px 40px rgba(23, 24, 26, 0.14);
+  --shadow-lg: 0 16px 48px rgba(23, 24, 26, 0.14);
+}
+
+.callback.dark {
+  --background-color: #13161d;
+  --text-color: #ffffff;
+  --label-secondary: #c8ced6;
+  --separator-opaque: #1e252c;
+  --border-color: #1e252c;
+  --focus-color: #58b0ff;
+  --color-error: #ff7c77;
+
+  --bg: #0d0f14;
+  --surface-subtle: #101319;
+  --fill: #24282f;
+  --link: #58b0ff;
+  --btn: #ffffff;
+  --btn-text: #171e24;
+  --amber-bg: #442e09;
+  --amber-text: #ffd986;
+  --green-text: #58da98;
+
+  --shadow-sm: 0 6px 20px rgba(0, 0, 0, 0.4);
+  --shadow-md: 0 12px 40px rgba(0, 0, 0, 0.5);
+  --shadow-lg: 0 16px 48px rgba(0, 0, 0, 0.5);
+}

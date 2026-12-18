@@ -28,4 +28,12 @@ jobs:
       - run: npm run lint
       - run: npm run format:check
       - run: npm run compile
+      - run: npm test
       - run: npm run build
+
+      # Downloads as callback-extension-chrome.zip with manifest.json at its root: unzip and Load unpacked.
+      - uses: actions/upload-artifact@v4
+        with:
+          name: callback-extension-chrome
+          path: .output/chrome-mv3/
+          if-no-files-found: error

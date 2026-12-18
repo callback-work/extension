@@ -3,8 +3,9 @@
   "extends": [
     "./node_modules/config-oxc/configs/app.json",
     "./node_modules/config-oxc/configs/react.json",
-    "./node_modules/config-oxc/configs/a11y.json"
+    "./node_modules/config-oxc/configs/a11y.json",
+    "./node_modules/config-oxc/configs/test.json"
   ],
   "options": { "typeAware": true },
-  "ignorePatterns": [".output/**", ".wxt/**"]
+  "ignorePatterns": [".output/**", ".wxt/**", "chrome-mv3/**", "coverage/**"]
 }
