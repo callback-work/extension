@@ -10,7 +10,7 @@ export const FROM_APP = 'callback-app';
 export const FROM_EXT = 'callback-ext';
 
 /** What this version can do: Callback shows the screens of the rest as still to come. */
-export const FEATURES = ['vacancy', 'insert', 'sync', 'resume'] as const;
+export const FEATURES = ['vacancy', 'insert', 'sync', 'resume', 'marks', 'notify'] as const;
 
 /** Where Callback runs. Locally only on its dev and preview ports: other apps on localhost aren't Callback. */
 export const CALLBACK_MATCHES = [
@@ -60,10 +60,21 @@ export function canMove(from: AppStatus, to: AppStatus) {
   }
   return to === 'rejected' || to === 'closed' || ORDER.indexOf(to) > ORDER.indexOf(from);
 }
+/** A reminder Callback worked out (its notifications/model/reminders.ts): shown at `at`, not after `until`. */
+export interface Reminder {
+  id: string;
+  at: string;
+  until: string;
+  title: string;
+  body: string;
+  path: string;
+}
+
 export interface AppState {
   space: 'own' | 'sample';
   resume: { title: string; text: string } | null;
   saved: SavedJob[];
+  reminders?: Reminder[];
 }
 
 export type FromApp =

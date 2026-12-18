@@ -31,5 +31,6 @@ export async function openCallback(path = '/today') {
     await browser.tabs.update(tab.id, { url, active: true });
     await browser.windows.update(tab.windowId, { focused: true });
   }
-  window.close();
+  // The popup closes; the background (a notification clicked) has no window.
+  globalThis.close?.();
 }

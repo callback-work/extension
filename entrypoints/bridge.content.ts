@@ -60,6 +60,7 @@ export default defineContentScript({
             space: m.space,
             resume: m.resume,
             saved: m.saved,
+            reminders: m.reminders,
             origin: location.origin,
             at: new Date().toISOString(),
           });
