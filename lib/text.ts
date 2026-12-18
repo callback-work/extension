@@ -95,10 +95,11 @@ export function rubles(text: string): { from?: number; to?: number } {
   if (nums.length === 0) {
     return {};
   }
-  if (/^\s*до\b/i.test(text)) {
+  // \b knows only Latin letters: «от» and «до» are told apart from other words by the letters around them.
+  if (/^\s*до(?![а-яё])/i.test(text)) {
     return { to: nums[0] };
   }
-  if (/\bот\b/i.test(text) && !/\bдо\b/i.test(text)) {
+  if (/(?<![а-яё])от(?![а-яё])/i.test(text) && !/(?<![а-яё])до(?![а-яё])/i.test(text)) {
     return { from: nums[0] };
   }
   return { from: nums[0], to: nums[1] };

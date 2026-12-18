@@ -31,7 +31,8 @@ async function start() {
   }
   G.callbackMarks = true;
   const app = await known.getValue();
-  const reads = await listReads.getValue();
+  // A copy: Marks adds to it, and with nothing stored yet the storage hands out its shared fallback object.
+  const reads = { ...(await listReads.getValue()) };
   new Marks(board, app, reads).run();
 }
 
